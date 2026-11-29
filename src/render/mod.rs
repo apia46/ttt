@@ -102,15 +102,8 @@ impl Renderer {
             GameStateState::ExpandPrompt(ref mut prompt) => {
                 prompt.popup.draw(self, window);
             },
-            GameStateState::End(result) => {
-                let text = match result {
-                    None => "Tie!",
-                    Some(Player::X) => "Player X win!",
-                    Some(Player::O) => "Player O win!",
-                };
-                self.draw_text_immediate(World::<Point>::new(0., -500.), draw::BuildTextArgs {
-                    text, font_size: 100., color: Player::color(result), center: (true, true)
-                }, &camera);
+            GameStateState::End(ref mut state) => {
+                state.draw(self, camera, window);
             }
         }
         if !matches!(game_state.other.state, GameStateState::StartPrompt(_)) {

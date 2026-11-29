@@ -45,7 +45,9 @@ pub fn mouse_moved(to:Screen<Point>, state:&mut State, window:&Window) {
         GameStateState::ExpandPrompt(ref mut prompt) => {
             prompt.popup.mouse_moved(&state.input_state, window);
         },
-        GameStateState::End(_) => {},
+        GameStateState::End(ref mut end_state) => {
+            end_state.mouse_moved(&state.input_state, window);
+        },
     }
 }
 
@@ -92,13 +94,17 @@ pub fn mouse_input(mut input:MouseInput, state:&mut State, window:&Window) {
                         }
                     } else { layer.expand_or_create(); }
                 },
-                GameStateState::End(_) => if let Some(position) = &state.input_state.mouse_board_position {
-                    if input.state == ElementState::Pressed { return }
-                    let (layer, None) = position.get_layer_mut(&mut state.game_state.board.board, true) else {
-                        println!("ahh!!!");
-                        return
-                    };
-                    if position.depth() < state.game_state.board.layers { layer.expand_or_create(); }
+                GameStateState::End(ref mut end_state) => {
+                    if end_state.mouse_input(&mut input) {
+                        state.game_state.restart();
+                    } else if let Some(position) = &state.input_state.mouse_board_position {
+                        if input.state == ElementState::Pressed { return }
+                        let (layer, None) = position.get_layer_mut(&mut state.game_state.board.board, true) else {
+                            println!("ahh!!!");
+                            return
+                        };
+                        if position.depth() < state.game_state.board.layers { layer.expand_or_create(); }
+                    }
                 }
             }
             mouse_moved(state.input_state.mouse_position, state, window);

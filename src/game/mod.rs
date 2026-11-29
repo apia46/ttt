@@ -5,8 +5,10 @@ use vello::{kurbo::{Point, Size}, peniko::Color};
 use crate::{board::{BoardState, Direction, LayerState, Position, PositionError, Value}, space::{Space, anchor::{Anchor, AnchorContext, BottomMiddle, BottomRight, MiddleMiddle}}, ui::{self, button::simple::{NewSimpleButtonArgs, SimpleButton}, popup::choice::{ChoicePopup, NewChoicePopupArgs}}};
 
 mod start_prompt;
+mod end_state;
 
 use start_prompt::StartPrompt;
+use end_state::EndState;
 
 const STYLE:ui::Style = ui::Style {
     fill_color: parse_color!("#223344"),
@@ -77,7 +79,7 @@ pub enum GameStateState {
     StartPrompt(StartPrompt<AnchorContext<MiddleMiddle>>),
     Play,
     ExpandPrompt(ExpandPrompt),
-    End(Option<Player>),
+    End(EndState),
 }
 
 pub struct ExpandPrompt {
@@ -146,10 +148,10 @@ impl GameState {
         // what should happen?
         self.other.state = if max_layer_filled > max_layer_won && max_layer_filled == self.board.layers {
             // tie
-            GameStateState::End(None)
+            GameStateState::End(EndState::new(None))
         } else if max_layer_won == self.board.layers {
             // win
-            GameStateState::End(Some(this_player))
+            GameStateState::End(EndState::new(Some(this_player)))
         } else if max_layer_won == self.board.layers - 1 {
             // expand prompt
             if self.other.expand_denied {
@@ -173,6 +175,10 @@ impl GameState {
             }
             self.set_domain(vec![Direction::MM; size-1].into());
         }
+    }
+
+    pub fn restart(&mut self) {
+        *self = GameState::default();
     }
 
     pub fn expand_prompt_resolved(&mut self, position:Position, expand:bool) {
