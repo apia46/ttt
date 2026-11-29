@@ -45,7 +45,7 @@ impl<'a, T:Context> SimpleButton<'a, T> {
 
     pub fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
         self.inner.text.populate(renderer, draw::BuildTextArgs {
-            text: self.text, font_size: self.style.font_size, color: self.style.text_color, center: true
+            text: self.text, font_size: self.style.font_size, color: self.style.text_color, center: (true, true)
         });
         self.inner.draw(renderer, state);
     }

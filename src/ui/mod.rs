@@ -3,8 +3,10 @@ use winit::event::{ElementState, MouseButton};
 
 use crate::{input::MouseInput, render::{Renderer, draw::{self, TextLayout}}};
 
+pub mod label;
 pub mod button;
 pub mod slider;
+pub mod switch;
 pub mod popup;
 
 #[derive(Clone, Copy)]
@@ -13,6 +15,7 @@ pub struct Style {
     pub hover_fill_color: Color,
     pub border_color: Color,
     pub text_color: Color,
+    pub slider_back_color: Color,
     pub accent_confirm_color: Color,
     pub accent_decline_color: Color,
     pub font_size: f32,

@@ -9,7 +9,7 @@ pub struct Button<T:Context> {
     pub fill_color: Color,
     pub border_color: Color,
     pub text: Option<TextLayout>,
-    pub disabled: bool,
+    pub disabled: bool, // not fully implemented
     interact_state: InteractState,
 }
 

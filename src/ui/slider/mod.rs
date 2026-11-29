@@ -6,6 +6,9 @@ use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{C
 
 const LINE_RADIUS:f64 = 4.;
 const KNOB_RADIUS:f64 = 8.;
+const KNOB_STROKE:f64 = 2.;
+
+pub mod simple;
 
 /// only horizontal lines for now
 #[non_exhaustive]
@@ -16,7 +19,7 @@ pub struct Slider<T:Context> {
     pub fill_color: Color,
     pub knob_color: Color,
     pub value: usize,
-    pub disabled: bool,
+    pub disabled: bool, // not fully implemented
     interact_state: FourInteractState,
 }
 
@@ -54,7 +57,7 @@ impl<T:Context> Slider<T> {
         };
         renderer.draw_circle(draw::DrawCircleArgs {
             circle: Contexted::<Circle, T>::new(self.knob_position(), KNOB_RADIUS),
-            style: draw::Style { stroke: Some((2., self.knob_color)), fill: Some(knob_fill) }
+            style: draw::Style { stroke: Some((KNOB_STROKE, self.knob_color)), fill: Some(knob_fill) }
         }, state);
     }
 

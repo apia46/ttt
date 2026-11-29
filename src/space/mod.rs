@@ -12,7 +12,7 @@ pub mod offset;
 #[allow(unused)]
 pub use camera::{Camera, World, WorldContext};
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Contexted<T:Space, U:Context> {
     inner: T,
     _context: PhantomData<U>,
@@ -36,7 +36,7 @@ pub trait Space : Copy + PartialEq {
     }
 }
 
-pub trait Context : Copy + PartialEq {
+pub trait Context : Copy + PartialEq + std::fmt::Debug {
     type State<'a> : Copy;
     fn transform_from<'a>(state:Self::State<'a>) -> Affine;
     fn transform_to<'a>(state:Self::State<'a>) -> Affine {
@@ -79,7 +79,7 @@ impl<T:Space> Contexted<T, ScreenContext> {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub struct ScreenContext;
 
 pub type Screen<T> = Contexted<T, ScreenContext>;

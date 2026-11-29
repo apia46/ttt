@@ -31,11 +31,17 @@ pub struct BuildTextArgs<'a> {
     pub text: &'a str,
     pub font_size: f32,
     pub color: Color,
-    pub center: bool,
+    pub center: (bool, bool),
 }
 
 pub struct TextLayout {
-    layout: Layout<ColorBrush>, center: bool,
+    layout: Layout<ColorBrush>, center: (bool, bool),
+}
+
+impl std::fmt::Debug for TextLayout {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("<TextLayout>")
+    }
 }
 
 impl TextLayout {
@@ -88,15 +94,14 @@ impl Renderer {
         builder.push_default(StyleProperty::Brush(ColorBrush(args.color)));
         let mut layout = builder.build(args.text);
         layout.break_all_lines(None);
-        layout.align(if args.center { Alignment::Center } else { Alignment::Start }, AlignmentOptions::default());
+        layout.align(if args.center.0 { Alignment::Center } else { Alignment::Start }, AlignmentOptions::default());
         TextLayout { layout, center: args.center }
     }
 
     pub fn draw_text<T:Context>(&mut self, position:Contexted<Point, T>, layout:&TextLayout, state:T::State<'_>) {
         let mut translate = position.to_inner().to_vec2();
-        if layout.center {
-            translate += Vec2::new(-0.5*layout.layout.full_width() as f64, -0.5*layout.layout.height() as f64);
-        }
+        if layout.center.0 { translate += Vec2::new(-0.5*layout.layout.full_width() as f64, 0.); }
+        if layout.center.1 { translate += Vec2::new(0., -0.5*layout.layout.height() as f64); }
 
         for line in layout.layout.lines() {
             for item in line.items() {
@@ -125,9 +130,10 @@ impl Renderer {
         }
     }
 
-    pub fn draw_text_immediate<T:Context>(&mut self, position:Contexted<Point, T>, args:BuildTextArgs, state:T::State<'_>) {
+    pub fn draw_text_immediate<T:Context>(&mut self, position:Contexted<Point, T>, args:BuildTextArgs, state:T::State<'_>) -> TextLayout {
         let layout = self.build_text(args);
         self.draw_text::<T>(position, &layout, state);
+        layout
     }
 
     pub fn draw_image<T:Context>(&mut self, args:DrawImageArgs<T>, state:T::State<'_>) {

@@ -1,14 +1,19 @@
 use educe::Educe;
 use macros::parse_color;
-use vello::{kurbo::{Line, Point, Size}, peniko::Color};
+use vello::{kurbo::{Point, Size}, peniko::Color};
 
-use crate::{board::{BoardState, LayerState, Position, PositionError, Value}, space::{Contexted, Space, WorldContext, anchor::{Anchor, AnchorContext, BottomMiddle, BottomRight}}, ui::{self, button::simple::{NewSimpleButtonArgs, SimpleButton}, popup::choice::{ChoicePopup, NewChoicePopupArgs}, slider::{NewSliderArgs, Slider}}};
+use crate::{board::{BoardState, Direction, LayerState, Position, PositionError, Value}, space::{Space, anchor::{Anchor, AnchorContext, BottomMiddle, BottomRight, MiddleMiddle}}, ui::{self, button::simple::{NewSimpleButtonArgs, SimpleButton}, popup::choice::{ChoicePopup, NewChoicePopupArgs}}};
+
+mod start_prompt;
+
+use start_prompt::StartPrompt;
 
 const STYLE:ui::Style = ui::Style {
     fill_color: parse_color!("#223344"),
     hover_fill_color: parse_color!("#476685"),
     border_color: parse_color!("#668899"),
     text_color: parse_color!("#ffffff"),
+    slider_back_color: parse_color!("#1a1833"),
     accent_confirm_color: parse_color!("#66997a"),
     accent_decline_color: parse_color!("#854747"),
     font_size: 20.,
@@ -69,17 +74,10 @@ pub struct GameOtherState {
 #[educe(Default)]
 pub enum GameStateState {
     #[educe(Default)]
-    StartPrompt(StartPrompt),
+    StartPrompt(StartPrompt<AnchorContext<MiddleMiddle>>),
     Play,
     ExpandPrompt(ExpandPrompt),
     End(Option<Player>),
-}
-
-#[derive(Educe)]
-#[educe(Default)]
-pub struct StartPrompt {
-    #[educe(Default=start_slider())]
-    pub slider: Slider<WorldContext>,
 }
 
 pub struct ExpandPrompt {
@@ -103,12 +101,6 @@ fn home_button() -> SimpleButton<'static, AnchorContext<BottomRight>> {
         rect: Anchor::from_center_size(Point::new(-30., -30.).wrapped(), Size::new(40., 40.).wrapped()),
         text: "Home", style: STYLE.into(), disabled: false,
     })
-}
-
-fn start_slider() -> Slider<WorldContext> {
-    Slider::new(NewSliderArgs {
-        line: Contexted::<Line, _>::new(Point::new(0., -1000.).wrapped(), Point::new(250., -1200.).wrapped()), range: (4..=8).into(),
-        back_color: parse_color!("#1a1833"), fill_color: parse_color!("#476685"), knob_color: parse_color!("#ffffff"), value: 4, disabled: false })
 }
 
 impl GameOtherState {
@@ -170,6 +162,17 @@ impl GameState {
             self.set_domain(position.without(position.depth()-max_layer_won-2).unwrap());
             GameStateState::Play
         };
+    }
+
+    pub fn start_game(&mut self, fixed_size:Option<usize>) {
+        self.other.state = GameStateState::Play;
+        if let Some(size) = fixed_size {
+            self.other.expand_denied = true;
+            for _ in 1..size {
+                self.board.expand();
+            }
+            self.set_domain(vec![Direction::MM; size-1].into());
+        }
     }
 
     pub fn expand_prompt_resolved(&mut self, position:Position, expand:bool) {

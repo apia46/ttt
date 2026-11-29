@@ -39,7 +39,7 @@ pub fn mouse_moved(to:Screen<Point>, state:&mut State, window:&Window) {
     state.game_state.other.home_button.mouse_moved(&state.input_state, window);
     match state.game_state.other.state {
         GameStateState::StartPrompt(ref mut prompt) => {
-            prompt.slider.mouse_moved(&state.input_state, &state.camera);
+            prompt.mouse_moved(&state.input_state, window);
         },
         GameStateState::Play => {},
         GameStateState::ExpandPrompt(ref mut prompt) => {
@@ -57,7 +57,10 @@ pub fn mouse_input(mut input:MouseInput, state:&mut State, window:&Window) {
         MouseButton::Left => {
             match state.game_state.other.state {
                 GameStateState::StartPrompt(ref mut prompt) => {
-                    prompt.slider.mouse_input(&mut input);
+                    if prompt.mouse_input(&mut input) {
+                        let fixed_size = prompt.fixed_size();
+                        state.game_state.start_game(fixed_size);
+                    }
                 },
                 GameStateState::ExpandPrompt(ref mut prompt) => {
                     match prompt.popup.mouse_input(&mut input) {
