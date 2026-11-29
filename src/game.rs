@@ -2,7 +2,18 @@ use educe::Educe;
 use macros::parse_color;
 use vello::{kurbo::{Point, Size}, peniko::Color};
 
-use crate::{board::{BoardState, LayerState, Position, PositionError, Value}, button::{self, simple::{NewSimpleButtonArgs, SimpleButton}}, space::{Space, anchor::{Anchor, AnchorContext, BottomMiddle, BottomRight}}};
+use crate::{board::{BoardState, LayerState, Position, PositionError, Value}, space::{Space, anchor::{Anchor, AnchorContext, BottomMiddle, BottomRight}}, ui::{self, button::simple::{NewSimpleButtonArgs, SimpleButton}, popup::choice::{ChoicePopup, NewChoicePopupArgs}}};
+
+const STYLE:ui::Style = ui::Style {
+    fill_color: parse_color!("#223344"),
+    hover_fill_color: parse_color!("#476685"),
+    border_color: parse_color!("#668899"),
+    text_color: parse_color!("#ffffff"),
+    accent_confirm_color: parse_color!("#66997a"),
+    accent_decline_color: parse_color!("#854747"),
+    font_size: 20.,
+    button_font_size: 16.,
+};
 
 #[derive(Debug, Clone, Copy)]
 pub enum Player { X, O }
@@ -51,7 +62,7 @@ pub struct GameOtherState {
     pub state: GameStateState,
     pub expand_denied:bool,
     #[educe(Default=home_button())]
-    pub home_button:SimpleButton<AnchorContext<BottomRight>>,
+    pub home_button:SimpleButton<'static, AnchorContext<BottomRight>>,
 }
 
 #[derive(Default)]
@@ -63,44 +74,24 @@ pub enum GameStateState {
 
 pub struct ExpandPrompt {
     pub expand_position:Position,
-    pub yes_button:SimpleButton<AnchorContext<BottomMiddle>>,
-    pub no_button:SimpleButton<AnchorContext<BottomMiddle>>,
+    pub popup:ChoicePopup<'static, AnchorContext<BottomMiddle>>,
 }
 
 impl ExpandPrompt {
     fn new(expand_position:Position) -> Self {
-        ExpandPrompt { expand_position, yes_button: yes_button(), no_button: no_button() }
+        ExpandPrompt { expand_position, 
+            popup: ChoicePopup::new(NewChoicePopupArgs {
+                rect: Anchor::from_center_size(Point::new(0., -80.).wrapped(), Size::new(300., 100.).wrapped()),
+                text: "Expand?", style: STYLE.into(),
+            })
+        }
     }
 }
 
-const BUTTON_STYLE:button::simple::Style = button::simple::Style {
-    fill_color: parse_color!("#223344"),
-    hover_fill_color: parse_color!("#476685"),
-    border_color: parse_color!("#668899"),
-    text_color: parse_color!("#ffffff"),
-    font_size: 20.,
-};
-
-fn home_button() -> SimpleButton<AnchorContext<BottomRight>> {
+fn home_button() -> SimpleButton<'static, AnchorContext<BottomRight>> {
     SimpleButton::new(NewSimpleButtonArgs {
         rect: Anchor::from_center_size(Point::new(-30., -30.).wrapped(), Size::new(40., 40.).wrapped()),
-        text: "Home".into(), style: &BUTTON_STYLE, disabled: false,
-    })
-}
-
-fn yes_button() -> SimpleButton<AnchorContext<BottomMiddle>> {
-    const STYLE:button::simple::Style = button::simple::Style { border_color: parse_color!("#66997a"), ..BUTTON_STYLE };
-    SimpleButton::new(NewSimpleButtonArgs {
-        rect: Anchor::from_center_size(Point::new(-50., -60.).wrapped(), Size::new(50., 20.).wrapped()),
-        text: "Yes".into(), style: &STYLE, disabled: false,
-    })
-}
-
-fn no_button() -> SimpleButton<AnchorContext<BottomMiddle>> {
-    const STYLE:button::simple::Style = button::simple::Style { border_color: parse_color!("#854747"), ..BUTTON_STYLE };
-    SimpleButton::new(NewSimpleButtonArgs {
-        rect: Anchor::from_center_size(Point::new(50., -60.).wrapped(), Size::new(50., 20.).wrapped()),
-        text: "No".into(), style: &STYLE, disabled: false,
+        text: "Home", style: STYLE.into(), disabled: false,
     })
 }
 

@@ -1,12 +1,12 @@
 use educe::Educe;
 use macros::parse_color;
 use parley::{FontContext, LayoutContext};
-use vello::{Scene, kurbo::{Point, Rect, Size, Vec2}, peniko::{Color, Gradient, ImageBrush, ImageData}};
+use vello::{Scene, kurbo::{Point, Rect, Vec2}, peniko::{Color, Gradient, ImageBrush, ImageData}};
 use vello_common::color::HueDirection;
 
 pub const BG_COLOR:Color = parse_color!("#161e4e");
 
-use crate::{game::{GameState, GameStateState, Player}, space::{Camera, Screen, Space, World, anchor::{Anchor, BottomMiddle}}, window::Window};
+use crate::{game::{GameState, GameStateState, Player}, space::{Camera, Screen, Space, World}, window::Window};
 use crate::input::InputState;
 
 mod state;
@@ -95,15 +95,7 @@ impl Renderer {
                 }, ());
             },
             GameStateState::ExpandPrompt(ref mut prompt) => {
-                self.draw_rect(draw::DrawRectArgs {
-                    rect: Anchor::<Rect, BottomMiddle>::from_center_size(Point::new(0., -80.).wrapped(), Size::new(300., 100.).wrapped()),
-                    style: draw::Style { stroke: Some((8., parse_color!("#668899"))), fill: Some(parse_color!("#223344")) }
-                }, window);
-                self.draw_text_immediate(Anchor::<Point, BottomMiddle>::new(0., -100.), draw::BuildTextArgs {
-                    text: "Expand?", font_size: 20., color: Color::WHITE, center: true
-                }, window);
-                prompt.yes_button.draw(self, window);
-                prompt.no_button.draw(self, window);
+                prompt.popup.draw(self, window);
             },
             GameStateState::End(result) => {
                 let text = match result {

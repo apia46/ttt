@@ -4,7 +4,7 @@ use educe::Educe;
 use vello::kurbo::{Point, Vec2};
 use winit::{event::{ElementState, KeyEvent, MouseButton}, keyboard::{KeyCode, PhysicalKey}};
 
-use crate::{board::{Position, PositionError, Value}, game::GameStateState, space::{Screen, Space}, window::Window};
+use crate::{board::{Position, PositionError, Value}, game::GameStateState, space::{Screen, Space}, ui::popup::choice, window::Window};
 use crate::state::State;
 
 pub struct MouseInput {
@@ -40,8 +40,7 @@ pub fn mouse_moved(to:Screen<Point>, state:&mut State, window:&Window) {
     match state.game_state.other.state {
         GameStateState::Play => {},
         GameStateState::ExpandPrompt(ref mut prompt) => {
-            prompt.yes_button.mouse_moved(&state.input_state, window);
-            prompt.no_button.mouse_moved(&state.input_state, window);
+            prompt.popup.mouse_moved(&state.input_state, window);
         },
         GameStateState::End(_) => {},
     }
@@ -55,15 +54,17 @@ pub fn mouse_input(mut input:MouseInput, state:&mut State, window:&Window) {
         MouseButton::Left => {
             match state.game_state.other.state {
                 GameStateState::ExpandPrompt(ref mut prompt) => {
-                    let yes_pressed = prompt.yes_button.mouse_input(&mut input);
-                    let no_pressed = prompt.no_button.mouse_input(&mut input);
-                    if yes_pressed {
-                        let position = std::mem::take(&mut prompt.expand_position);
-                        state.game_state.expand_prompt_resolved(position, true);
-                        state.camera.triple(window);
-                    } else if no_pressed {
-                        let position = std::mem::take(&mut prompt.expand_position);
-                        state.game_state.expand_prompt_resolved(position, false);
+                    match prompt.popup.mouse_input(&mut input) {
+                        Some(choice::Result::Yes) => {
+                            let position = std::mem::take(&mut prompt.expand_position);
+                            state.game_state.expand_prompt_resolved(position, true);
+                            state.camera.triple(window);
+                        },
+                        Some(choice::Result::No) => {
+                            let position = std::mem::take(&mut prompt.expand_position);
+                            state.game_state.expand_prompt_resolved(position, false);
+                        },
+                        None => {}
                     }
                 },
                 GameStateState::Play => if let Some(position) = &state.input_state.mouse_board_position {

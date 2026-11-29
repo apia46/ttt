@@ -18,7 +18,7 @@ impl Space for vello::kurbo::Size {
     }
 }
 
-// ah... imperfect
+// skewing is lossy
 impl Space for Rect {
     fn apply(self, transform:Affine) -> Self {
         Rect::from_center_size(self.center().apply(transform), self.size().apply(transform))
@@ -104,6 +104,16 @@ impl<T:Context> Contexted<Point, T> {
     }
 }
 
+impl<T:Context> Contexted<Size, T> {
+    pub fn new(x:f64, y:f64) -> Self {
+        Size::new(x, y).wrapped()
+    }
+
+    pub fn to_vec2(self) -> Contexted<Vec2, T> {
+        self.inner.to_vec2().wrapped()
+    }
+}
+
 impl<T:Context> Contexted<Rect, T> {
     pub fn from_points(p0:Contexted<impl Space+Into<Point>, T>, p1:Contexted<impl Space+Into<Point>, T>) -> Self {
         Rect::from_points(p0.inner, p1.inner).wrapped()
@@ -115,6 +125,14 @@ impl<T:Context> Contexted<Rect, T> {
 
     pub fn center(&self) -> Contexted<Point, T> {
         self.inner.center().wrapped()
+    }
+
+    pub fn origin(&self) -> Contexted<Point, T> {
+        self.inner.origin().wrapped()
+    }
+
+    pub fn size(&self) -> Contexted<Size, T> {
+        self.inner.size().wrapped()
     }
 
     pub fn contains(&self, point:Contexted<impl Space+Into<Point>, T>) -> bool {

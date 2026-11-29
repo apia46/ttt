@@ -1,10 +1,12 @@
 mod camera;
 mod impls;
+
 pub mod anchor;
+pub mod offset;
 
 use std::marker::PhantomData;
 
-pub use camera::{Camera, World};
+pub use camera::{Camera, World, WorldContext};
 use vello::kurbo::Affine;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -82,5 +84,12 @@ pub type Screen<T> = Contexted<T, ScreenContext>;
 impl Context for ScreenContext {
     type State<'a> = ();
     fn transform_from<'a>(_state:Self::State<'a>) -> Affine { Affine::IDENTITY }
+}
+
+impl<T:Context, U:Context> Context for (T, U) {
+    type State<'a> = (T::State<'a>, U::State<'a>);
+    fn transform_from<'a>(state:Self::State<'a>) -> Affine {
+        T::transform_from(state.0) * U::transform_from(state.1)
+    }
 }
 

@@ -82,7 +82,7 @@ impl Camera {
 
         match &mut self.state {
             CameraState::Normal(state) => {
-                state.velocity += (input_state.keyboard_input_direction() * CAMERA_SPEED * delta_time).wrapped();
+                state.velocity += (input_state.keyboard_input_direction() * CAMERA_SPEED * self.scale * delta_time).wrapped();
                 let new_scale = (1.-adjusted_decay).lerp(self.scale, state.target_scale);
                 // zoom correction: the mouse should be at the same world position before and after the zoom
                 // mouse * scale_i + pos_i = mouse * scale_f + pos_f

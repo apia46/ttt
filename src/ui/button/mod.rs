@@ -29,7 +29,7 @@ impl<T:Context> Button<T> {
         Button { rect, fill_color, border_color, text, disabled, hovered: false, clicked: false }
     }
 
-    pub fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
+    pub fn draw(&self, renderer:&mut Renderer, state:T::State<'_>) {
         renderer.draw_rect(draw::DrawRectArgs {
             rect: self.rect,
             style: draw::Style { stroke: Some((4., self.border_color)), fill: Some(self.fill_color) }
