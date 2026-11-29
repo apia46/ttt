@@ -1,13 +1,16 @@
+use std::marker::PhantomData;
+
+use vello::kurbo::Affine;
+
 mod camera;
 mod impls;
 
 pub mod anchor;
 pub mod offset;
 
-use std::marker::PhantomData;
 
+#[allow(unused)]
 pub use camera::{Camera, World, WorldContext};
-use vello::kurbo::Affine;
 
 #[derive(Clone, Copy, PartialEq)]
 pub struct Contexted<T:Space, U:Context> {

@@ -1,6 +1,6 @@
 use std::ops::{Add, Sub, Mul, Div, AddAssign, SubAssign, MulAssign, DivAssign};
 
-use vello::kurbo::{Affine, Point, Rect, Size, Vec2};
+use vello::kurbo::{Affine, Circle, Line, Point, Rect, Size, Vec2};
 
 use crate::space::{Context, Contexted, Space};
 
@@ -22,6 +22,19 @@ impl Space for vello::kurbo::Size {
 impl Space for Rect {
     fn apply(self, transform:Affine) -> Self {
         Rect::from_center_size(self.center().apply(transform), self.size().apply(transform))
+    }
+}
+
+impl Space for Line {
+    fn apply(self, transform:Affine) -> Self {
+        Line::new(self.p0.apply(transform), self.p1.apply(transform))
+    }
+}
+
+// skewing is lossy
+impl Space for Circle {
+    fn apply(self, transform:Affine) -> Self {
+        Circle::new(self.center.apply(transform), self.radius * transform.spectral_norm())
     }
 }
 
@@ -137,6 +150,50 @@ impl<T:Context> Contexted<Rect, T> {
 
     pub fn contains(&self, point:Contexted<impl Space+Into<Point>, T>) -> bool {
         self.inner.contains(point.inner)
+    }
+}
+
+// https://stackoverflow.com/questions/849211/shortest-distance-between-a-point-and-a-line-segment
+impl<T:Context> Contexted<Line, T> {
+    pub fn new(p0:Contexted<impl Space+Into<Point>, T>, p1:Contexted<impl Space+Into<Point>, T>) -> Self {
+        Line::new(p0.to_inner(), p1.to_inner()).wrapped()
+    }
+
+    pub fn start(&self) -> Contexted<Point, T> {
+        self.inner.p0.wrapped()
+    }
+
+    pub fn end(&self) -> Contexted<Point, T> {
+        self.inner.p1.wrapped()
+    }
+
+    /// how far along the line the point is
+    /// if the line has 0 length then this returns 0
+    pub fn project(&self, point:Contexted<Point, T>) -> f64 {
+        let Line { p0: v, p1: w } = self.inner;
+        let p = point.inner;
+        let l2 = v.distance_squared(w);
+        if l2 == 0.0 { return 0.0 }
+        (p-v).dot(w-v) / l2
+    }
+
+    pub fn project_clamped(&self, point:Contexted<Point,T>) -> f64 {
+        self.project(point).clamp(0., 1.)
+    }
+
+    pub fn distance_squared(&self, point:Contexted<Point, T>) -> f64 {
+        point.distance_squared(self.along(self.project_clamped(point)))
+    }
+
+    pub fn along(&self, distance:f64) -> Contexted<Point, T> {
+        let Line { p0: v, p1: w } = self.inner;
+        (v + distance * (w-v)).wrapped()
+    }
+}
+
+impl<T:Context> Contexted<Circle, T> {
+    pub fn new(center:Contexted<impl Space+Into<Point>, T>, radius:f64) -> Self {
+        Circle::new(center.to_inner(), radius).wrapped()
     }
 }
 

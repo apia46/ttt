@@ -1,5 +1,5 @@
 use parley::{Layout, Alignment, AlignmentOptions, FontWeight, GenericFamily, PositionedLayoutItem, StyleProperty};
-use vello::{kurbo::{Affine, Line as KurboLine, Point, Rect, Stroke as KurboStroke, Vec2}, peniko::{Color, Fill as KurboFill, ImageBrush, ImageData, ImageSampler, color::{AlphaColor, Srgb}}};
+use vello::{kurbo::{Affine, Circle, Line as KurboLine, Point, Rect, Stroke as KurboStroke, Vec2}, peniko::{Color, Fill as KurboFill, ImageBrush, ImageData, ImageSampler, color::{AlphaColor, Srgb}}};
 
 use crate::{render::{ColorBrush, Renderer}, space::{Context, Contexted}};
 
@@ -18,9 +18,13 @@ pub struct DrawRectArgs<T:Context> {
 }
 
 pub struct DrawLineArgs<T:Context> {
-    pub start: Contexted<Point, T>,
-    pub end: Contexted<Point, T>,
+    pub line: Contexted<KurboLine, T>,
     pub stroke: Stroke,
+}
+
+pub struct DrawCircleArgs<T:Context> {
+    pub circle: Contexted<Circle, T>,
+    pub style: Style,
 }
 
 pub struct BuildTextArgs<'a> {
@@ -42,7 +46,7 @@ impl TextLayout {
 }
 
 pub struct DrawImageArgs<T:Context> {
-    pub rect: Contexted<Rect,T>,
+    pub rect: Contexted<Rect, T>,
     pub image: ImageData,
     pub alpha: f32,
 }
@@ -58,12 +62,21 @@ impl Renderer {
     }
 
     #[allow(unused)]
-    pub fn draw_line<T:Context>(&mut self, args:DrawLineArgs<T>, state:T::State<'_>) {
+    pub fn draw_line<T:Context>(&mut self, mut args:DrawLineArgs<T>, state:T::State<'_>) {
         let (width, color) = args.stroke;
         self.scene.stroke(
             &KurboStroke::new(width), T::transform_from(state), color, None,
-            &KurboLine { p0: args.start.to_inner(), p1: args.end.to_inner() }
+            args.line.as_inner()
         );
+    }
+
+    pub fn draw_circle<T:Context>(&mut self, mut args:DrawCircleArgs<T>, state:T::State<'_>) {
+        if let Some(color) = args.style.fill {
+            self.scene.fill(KurboFill::NonZero, T::transform_from(state), color, None, args.circle.as_inner());
+        }
+        if let Some((width, color)) = args.style.stroke {
+            self.scene.stroke(&KurboStroke::new(width), T::transform_from(state), color, None, args.circle.as_inner());
+        }
     }
 
     #[must_use]
@@ -123,6 +136,5 @@ impl Renderer {
             image: &args.image, sampler: ImageSampler { alpha: args.alpha, quality: vello::peniko::ImageQuality::Low, ..Default::default() }
         }, Affine::translate(rect.origin().to_vec2()).pre_scale_non_uniform(rect.width() / args.image.width as f64, rect.height() / args.image.height as f64));
     }
-
 }
 

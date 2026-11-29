@@ -1,4 +1,4 @@
-use std::ops::{Add, Div, Mul, Sub};
+use std::{ops::{Add, Div, Mul, Sub}, range::RangeInclusive};
 
 use vello::{kurbo::{Point, Vec2}, peniko::Color};
 
@@ -91,5 +91,20 @@ impl<T:Context> ComponentWise for Contexted<Vec2, T> {
 pub trait Merp<T> {
     #[must_use]
     fn merp(self, from:T, to:T) -> T;
+}
+
+pub trait RangeLerp<T> {
+    fn lerp(self, t:f64) -> T;
+    fn unlerp(self, v:T) -> f64;
+}
+
+impl RangeLerp<usize> for RangeInclusive<usize> {
+    fn lerp(self, t:f64) -> usize {
+        self.start + (t.clamp(0., 1.) * (self.last - self.start) as f64).round() as usize
+    }
+
+    fn unlerp(self, v:usize) -> f64 {
+        (v - self.start) as f64 / (self.last - self.start) as f64
+    }
 }
 

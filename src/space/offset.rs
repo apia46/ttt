@@ -12,5 +12,6 @@ impl Context for OffsetContext {
     }
 }
 
+#[allow(unused)]
 pub type Offset<T> = Contexted<T, OffsetContext>;
 

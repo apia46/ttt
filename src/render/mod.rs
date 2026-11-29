@@ -89,6 +89,9 @@ impl Renderer {
             }
         }
         match game_state.other.state {
+            GameStateState::StartPrompt(ref mut prompt) => {
+                prompt.slider.draw(self, &camera);
+            },
             GameStateState::Play => {
                 self.draw_text_immediate(Screen::<Point>::new(20., 20.), draw::BuildTextArgs {
                     text: &format!("turn: {:?}", game_state.other.turn), font_size: 100., color: Player::color(Some(game_state.other.turn)), center: false

@@ -1,8 +1,8 @@
 use educe::Educe;
 use macros::parse_color;
-use vello::{kurbo::{Point, Size}, peniko::Color};
+use vello::{kurbo::{Line, Point, Size}, peniko::Color};
 
-use crate::{board::{BoardState, LayerState, Position, PositionError, Value}, space::{Space, anchor::{Anchor, AnchorContext, BottomMiddle, BottomRight}}, ui::{self, button::simple::{NewSimpleButtonArgs, SimpleButton}, popup::choice::{ChoicePopup, NewChoicePopupArgs}}};
+use crate::{board::{BoardState, LayerState, Position, PositionError, Value}, space::{Contexted, Space, WorldContext, anchor::{Anchor, AnchorContext, BottomMiddle, BottomRight}}, ui::{self, button::simple::{NewSimpleButtonArgs, SimpleButton}, popup::choice::{ChoicePopup, NewChoicePopupArgs}, slider::{NewSliderArgs, Slider}}};
 
 const STYLE:ui::Style = ui::Style {
     fill_color: parse_color!("#223344"),
@@ -65,11 +65,21 @@ pub struct GameOtherState {
     pub home_button:SimpleButton<'static, AnchorContext<BottomRight>>,
 }
 
-#[derive(Default)]
+#[derive(Educe)]
+#[educe(Default)]
 pub enum GameStateState {
-    #[default] Play,
+    #[educe(Default)]
+    StartPrompt(StartPrompt),
+    Play,
     ExpandPrompt(ExpandPrompt),
     End(Option<Player>),
+}
+
+#[derive(Educe)]
+#[educe(Default)]
+pub struct StartPrompt {
+    #[educe(Default=start_slider())]
+    pub slider: Slider<WorldContext>,
 }
 
 pub struct ExpandPrompt {
@@ -93,6 +103,12 @@ fn home_button() -> SimpleButton<'static, AnchorContext<BottomRight>> {
         rect: Anchor::from_center_size(Point::new(-30., -30.).wrapped(), Size::new(40., 40.).wrapped()),
         text: "Home", style: STYLE.into(), disabled: false,
     })
+}
+
+fn start_slider() -> Slider<WorldContext> {
+    Slider::new(NewSliderArgs {
+        line: Contexted::<Line, _>::new(Point::new(0., -1000.).wrapped(), Point::new(250., -1200.).wrapped()), range: (4..=8).into(),
+        back_color: parse_color!("#1a1833"), fill_color: parse_color!("#476685"), knob_color: parse_color!("#ffffff"), value: 4, disabled: false })
 }
 
 impl GameOtherState {

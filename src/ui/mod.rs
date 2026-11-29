@@ -1,8 +1,10 @@
 use vello::peniko::Color;
+use winit::event::{ElementState, MouseButton};
 
-use crate::render::{Renderer, draw::{self, TextLayout}};
+use crate::{input::MouseInput, render::{Renderer, draw::{self, TextLayout}}};
 
 pub mod button;
+pub mod slider;
 pub mod popup;
 
 #[derive(Clone, Copy)]
@@ -15,6 +17,68 @@ pub struct Style {
     pub accent_decline_color: Color,
     pub font_size: f32,
     pub button_font_size: f32,
+}
+
+#[derive(Clone, Copy)]
+pub enum InteractState {
+    Hovered { pressed: bool },
+    Unhovered,
+}
+
+// an interact state with four values - it can be pressed while not hovered
+#[derive(Clone, Copy, Default)]
+pub struct FourInteractState {
+    pub hovered: bool,
+    pub pressed: bool,
+}
+
+impl InteractState {
+    /// returns whether or not this is hovered
+    pub fn update_hover(&mut self, hovered:bool) -> bool {
+        *self = match (*self, hovered) {
+            (InteractState::Unhovered, true) => InteractState::Hovered { pressed: false },
+            (InteractState::Hovered { .. }, false) => InteractState::Unhovered,
+            _ => return hovered
+        };
+        hovered
+    }
+
+    /// returns whether or not this was triggered, if that matters
+    pub fn update_input(&mut self, input:&mut MouseInput) -> bool {
+        if let InteractState::Hovered { pressed } = self {
+            match input {
+                MouseInput { state, button: MouseButton::Left, consumed: false } => {
+                    input.consumed = true;
+                    match state {
+                        ElementState::Pressed => { *pressed = true; },
+                        ElementState::Released => { *pressed = false; return true; },
+                    }
+                },
+                _ => {},
+            }
+        }
+        false
+    }
+}
+
+impl FourInteractState {
+    /// returns whether or not this is hovered
+    pub fn update_hover(&mut self, hovered:bool) -> bool {
+        self.hovered = hovered;
+        hovered
+    }
+
+    /// returns whether or not this was triggered, if that matters
+    pub fn update_input(&mut self, input:&mut MouseInput) -> bool {
+        let (pressed, triggered) = match (input, self.pressed, self.hovered) {
+            (MouseInput { state: ElementState::Released, button: MouseButton::Left, consumed: false }, true, true) => (false, true),
+            (MouseInput { state: ElementState::Released, button: MouseButton::Left, consumed: _ }, _, _) => (false, false),
+            (MouseInput { state: ElementState::Pressed, button: MouseButton::Left, consumed: false }, _, true) => (true, false),
+            _ => (self.pressed, false)
+        };
+        self.pressed = pressed;
+        triggered
+    }
 }
 
 trait Populate {
