@@ -1,6 +1,5 @@
 use std::{io::Cursor, sync::{LazyLock, Arc}, ops::{Add, AddAssign, Index, IndexMut, Mul}};
 
-use educe::Educe;
 use num_enum::TryFromPrimitive;
 use vello::{kurbo::Vec2, peniko::{Blob, ImageData, ImageAlphaType}};
 use vello_common::pixmap::Pixmap;
@@ -9,15 +8,12 @@ pub const BOARD_SIZE:f64 = 800.;
 
 mod position;
 
-pub use position::{Position, PositionError};
+pub use position::Position;
 
 use crate::space::{Space, World};
 
 // a recursive tic tac toe board
-#[derive(Educe)]
-#[educe(Default)]
 pub struct BoardState {
-    #[educe(Default=1)]
     pub layers: usize,
     pub board: LayerState,
 }
@@ -172,6 +168,10 @@ pub struct LayerContent {
 }
 
 impl BoardState {
+    pub fn new(layers:usize) -> Self {
+        BoardState { layers, board: LayerState::default() }
+    }
+
     pub fn expand(&mut self) {
         self.layers += 1;
         let previous = std::mem::take(&mut self.board);
@@ -203,7 +203,7 @@ where I: FnOnce() -> T + Copy, R: Fn(&T, Direction, &LayerState) -> T {
             // every iteration after the first
 
             // board is immutable while we have this so it shouldnt ever get out of sync
-            let (mut stack, None | Some(PositionError::PositionTooShallow)) = pos.get_stack(self.board) else { panic!() };
+            let mut stack = pos.get_stack(self.board);
             loop {
                 let Some((direction, _)) = stack.pop() else { return None };
                 self.states.pop();

@@ -6,57 +6,76 @@ use crate::{board::{Direction, LayerContent, LayerState}, space::{Space, World}}
 #[derive(Default, Clone, Debug)]
 pub struct Position(pub(super) Box<[Direction]>);
 
-#[derive(Debug, Clone, Copy)]
-pub enum PositionError { PositionTooDeep, PositionTooShallow }
+#[derive(Clone, Copy, Debug)]
+pub enum PositionSpecificity { TooShallow, JustRight, TooDeep }
 
 impl Position {
     /// returns a vec of directions, and then the resulting layer from that direction,
     /// so if its like [(d1, l1), (d2, l2)], then board[d1] = l1; l1[d2] = l2
     #[must_use]
-    pub fn get_stack<'a>(&self, board:&'a LayerState) -> (Vec<(Direction, &'a LayerState)>, Option<PositionError>) {
+    pub fn get_stack_checked<'a>(&self, board:&'a LayerState) -> (Vec<(Direction, &'a LayerState)>, PositionSpecificity) {
         let pos = &self.0;
         let mut stack = vec![];
         let mut layer_curr = board;
         let mut pos_index = 0;
         loop {
             if let Some(LayerContent { further, .. }) = &layer_curr.content {
-                let Some(direction) = pos.get(pos_index).copied() else { return (stack, Some(PositionError::PositionTooShallow)) };
+                let Some(direction) = pos.get(pos_index).copied() else { return (stack, PositionSpecificity::TooShallow) };
                 layer_curr = &further[direction];
                 stack.push((direction, layer_curr));
                 pos_index += 1;
             } else { break }
         }
-        (stack, (pos_index != pos.len()).then_some(PositionError::PositionTooDeep))
+        // too shallow
+        if pos_index != pos.len() { (stack, PositionSpecificity::TooDeep) }
+        else { (stack, PositionSpecificity::JustRight) }
     }
 
     #[must_use]
-    pub fn get_layer<'a>(&self, board:&'a LayerState, require_visible:bool) -> (&'a LayerState, Option<PositionError>) {
+    pub fn get_stack<'a>(&self, board:&'a LayerState) -> Vec<(Direction, &'a LayerState)> {
+        let (stack, specificity) = self.get_stack_checked(board);
+        if matches!(specificity, PositionSpecificity::TooDeep) { panic!() }
+        stack
+    }
+
+    #[must_use]
+    pub fn get_layer_checked<'a>(&self, board:&'a LayerState, require_visible:bool) -> (&'a LayerState, PositionSpecificity) {
         let pos = &self.0;
         let mut layer_curr = board;
         for direction in pos.iter().copied() {
             if let Some(LayerContent { ref further, .. }) = layer_curr.content {
                 layer_curr = &further[direction];
-            } else {
-                return (layer_curr, Some(PositionError::PositionTooDeep));
-            }
+            } else { return (layer_curr, PositionSpecificity::TooDeep) }
         }
-        let too_shallow = if let Some(LayerContent { expanded, .. }) = layer_curr.content { (!require_visible) || expanded } else { false };
-        (layer_curr, too_shallow.then_some(PositionError::PositionTooShallow))
+        if let Some(LayerContent { expanded, .. }) = layer_curr.content  && ((!require_visible) || expanded) { (layer_curr, PositionSpecificity::TooShallow) }
+        else { (layer_curr, PositionSpecificity::JustRight) }
     }
 
     #[must_use]
-    pub fn get_layer_mut<'a>(&self, board:&'a mut LayerState, require_visible:bool) -> (&'a mut LayerState, Option<PositionError>) {
+    pub fn get_layer<'a>(&self, board:&'a LayerState, require_visible:bool) -> &'a LayerState {
+        let (layer, specificity) = self.get_layer_checked(board, require_visible);
+        if matches!(specificity, PositionSpecificity::TooDeep) { panic!() }
+        layer
+    }
+
+    #[must_use]
+    pub fn get_layer_mut_checked<'a>(&self, board:&'a mut LayerState, require_visible:bool) -> (&'a mut LayerState, PositionSpecificity) {
         let pos = &self.0;
         let mut layer_curr = board;
         for direction in pos.iter().copied() {
             if let Some(LayerContent { ref mut further, .. }) = layer_curr.content {
                 layer_curr = &mut further[direction];
-            } else {
-                return (layer_curr, Some(PositionError::PositionTooDeep));
-            }
+            } else { return (layer_curr, PositionSpecificity::TooDeep) }
         }
-        let too_shallow = if let Some(LayerContent { expanded, .. }) = layer_curr.content { (!require_visible) || expanded } else { false };
-        (layer_curr, too_shallow.then_some(PositionError::PositionTooShallow))
+        if let Some(LayerContent { expanded, .. }) = layer_curr.content && ((!require_visible) || expanded) { (layer_curr, PositionSpecificity::TooShallow) }
+        else { (layer_curr, PositionSpecificity::JustRight) }
+    }
+
+    #[must_use]
+    pub fn get_layer_mut<'a>(&self, board:&'a mut LayerState, require_visible:bool) -> &'a mut LayerState {
+        let (layer, specificity) = self.get_layer_mut_checked(board, require_visible);
+        if matches!(specificity, PositionSpecificity::TooDeep) { panic!() }
+        layer
     }
 
     #[must_use]

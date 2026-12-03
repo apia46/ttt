@@ -1,0 +1,246 @@
+use vello::{kurbo::{Point, Size, Vec2}, peniko::Color};
+
+use crate::{board::{BoardState, Direction, LayerState, Position, Value}, game::STYLE, input::{InputState, MouseInput}, space::{Camera, Space, anchor::{Anchor, AnchorContext, BottomMiddle, BottomRight}}, ui::{button::simple::{NewSimpleButtonArgs, SimpleButton}, popup::choice::{self, ChoicePopup, NewChoicePopupArgs}}, window::Window};
+
+mod end;
+
+pub use end::EndState;
+use macros::parse_color;
+
+#[derive(Debug, Clone, Copy)]
+pub enum Player { X, O }
+impl Player {
+    #[must_use]
+    pub fn to_value(self) -> Value {
+        match self {
+            Player::X => Value::X,
+            Player::O => Value::O,
+        }
+    }
+
+    #[must_use]
+    pub fn color(player:Option<Player>) -> Color {
+        match player {
+            None => parse_color!("#ff00ff"),
+            Some(Player::X) => parse_color!("#00ffff"),
+            Some(Player::O) => parse_color!("#ff0066"),
+        }
+    }
+}
+
+impl From<Value> for Option<Option<Player>> {
+    fn from(value: Value) -> Self {
+        match value {
+            Value::X => Some(Some(Player::X)),
+            Value::O => Some(Some(Player::O)),
+            Value::Tie => Some(None),
+            _ => None,
+        }
+    }
+}
+
+pub struct PlayState {
+    pub board: BoardState,
+    pub turn: Player,
+    pub domain: Position,
+    pub state: PlayStateState,
+    pub expand_denied:bool,
+    pub home_button:SimpleButton<'static, AnchorContext<BottomRight>>,
+}
+
+#[derive(Default)]
+pub enum PlayStateState {
+    #[default] Play,
+    ExpandPrompt(ExpandPrompt),
+    End(EndState),
+}
+
+pub struct ExpandPrompt {
+    pub expand_position:Position,
+    pub popup:ChoicePopup<'static, AnchorContext<BottomMiddle>>,
+}
+
+#[must_use]
+fn home_button() -> SimpleButton<'static, AnchorContext<BottomRight>> {
+    SimpleButton::new(NewSimpleButtonArgs {
+        rect: Anchor::from_center_size(Point::new(-30., -30.).wrapped(), Size::new(40., 40.).wrapped()),
+        text: "Home", style: STYLE.into(), disabled: false,
+    })
+}
+
+impl PlayState {
+    #[must_use]
+    pub fn new(fixed_size:Option<usize>) -> Self {
+        if let Some(size) = fixed_size {
+            let mut board = BoardState::new(size);
+            let domain = vec![Direction::MM; size-1].into();
+            board.board.expand_or_create_to(&domain).expand_or_create();
+            PlayState {
+                board,
+                turn: Player::X,
+                domain,
+                state: PlayStateState::Play,
+                expand_denied: true,
+                home_button: home_button(),
+            }
+        } else {
+            let mut board = BoardState::new(1);
+            board.board.expand_or_create();
+            PlayState {
+                board,
+                turn: Player::X,
+                domain: Position::default(),
+                state: PlayStateState::Play,
+                expand_denied: false,
+                home_button: home_button()
+            }
+        }
+    }
+
+    fn next_player(&mut self) {
+        self.turn = match self.turn {
+            Player::X => Player::O,
+            Player::O => Player::X,
+        }
+    }
+
+    pub fn try_place_at(&mut self, position:&Position) {
+        let filled = position.get_stack(&self.board.board).iter().any(|(_, l)| l.value.is_full());
+        let layer = position.get_layer_mut(&mut self.board.board, true);
+        if !(layer.value == Value::Empty && position.within(&self.domain) && !filled) { return }
+        layer.value = self.turn.to_value();
+        // update values
+        let mut pos_curr = position.out_one().unwrap();
+        let mut layer_curr:&mut LayerState;
+        let mut max_layer_won = 0;
+        let mut max_layer_filled = 0;
+        loop {
+            layer_curr = pos_curr.get_layer_mut(&mut self.board.board, false);
+            if let Some(value) = layer_curr.update_value_from_content() {
+                if value == self.turn.to_value() { max_layer_won += 1; }
+                if value.is_full() {
+                    max_layer_filled += 1;
+                    layer_curr.content.as_mut().unwrap().expanded = false;
+                }
+            }
+            pos_curr = if let Some(p) = pos_curr.out_one() { p } else { break };
+        }
+        let this_player = self.turn;
+        self.next_player();
+        // if for example a [TL,TM,TR,ML] (in a layer 4 game) wins
+        // the t0: you go to the t2 [TL,TM], append the winning [ML]
+        // the t1: you go to the t3 [TL], append the winning [TR,ML]
+        // the t2: you go to the t4 [], append the winning [TM,TR,TL]
+        // the t3: if expand: now you go to [TL,TM,TR,ML] in the t5
+        // if you dont expand, then you still go to [TM,TR,TL]
+        // the t4: the game ends
+        // if you filled more layers than you won...
+        // what should happen?
+        self.state = if max_layer_filled > max_layer_won && max_layer_filled == self.board.layers {
+            // tie
+            PlayStateState::End(EndState::new(None))
+        } else if max_layer_won == self.board.layers {
+            // win
+            PlayStateState::End(EndState::new(Some(this_player)))
+        } else if max_layer_won == self.board.layers - 1 {
+            // expand prompt
+            if self.expand_denied {
+                self.set_domain(position.without(0).unwrap());
+                PlayStateState::Play
+            } else {
+                PlayStateState::ExpandPrompt(ExpandPrompt::new(position.clone()))
+            }
+        } else {
+            self.set_domain(position.without(position.depth()-max_layer_won-2).unwrap());
+            PlayStateState::Play
+        };
+    }
+
+    pub fn expand_prompt_resolved(&mut self, position:Position, expand:bool) {
+        self.state = PlayStateState::Play;
+        if expand { self.board.expand(); }
+        else { self.expand_denied = true; }
+        self.set_domain(if expand { position } else { position.without(0).unwrap() });
+    }
+
+    fn set_domain(&mut self, to:Position) {
+        self.board.board.get_or_create_to(&to).get_or_create();
+        let mut directions = vec![];
+        for (direction, layer) in to.get_stack(&self.board.board) {
+            if layer.value.is_full() { break }
+            directions.push(direction);
+        }
+        self.domain = directions.into();
+        self.board.board.expand_or_create_to(&self.domain).expand_or_create();
+    }
+
+    pub fn mouse_moved(&mut self, input_state:&mut InputState, window:&Window, camera:&Camera) {
+        let world_position = input_state.mouse_position.convert(camera);
+        input_state.mouse_board_position = Position::from_vec2_visible(world_position.to_vec2() / crate::board::BOARD_SIZE + Vec2::new(0.5, 0.5).wrapped(), &self.board.board);
+        self.home_button.mouse_moved(input_state, window);
+        match self.state {
+            PlayStateState::Play => {},
+            PlayStateState::ExpandPrompt(ref mut prompt) => {
+                prompt.popup.mouse_moved(input_state, window);
+            },
+            PlayStateState::End(ref mut end_state) => {
+                end_state.mouse_moved(input_state, window);
+            }
+        }
+    }
+
+    // returns whether or not the game has restarted
+    #[must_use]
+    pub fn mouse_input(&mut self, input_state:&InputState, input:&mut MouseInput, window:&Window, camera:&mut Camera) -> bool {
+        if self.home_button.mouse_input(input) {
+            camera.home(window);
+        }
+        match self.state {
+            PlayStateState::Play => {
+                if input.is_lclick() {
+                    if let Some(position) = &input_state.mouse_board_position {
+                        if position.depth() == self.board.layers {
+                            self.try_place_at(position);
+                        } else { position.get_layer_mut(&mut self.board.board, true).expand_or_create(); }
+                    }
+                }
+            },
+            PlayStateState::ExpandPrompt(ref mut prompt) => {
+                match prompt.popup.mouse_input(input) {
+                    Some(choice::Result::Yes) => {
+                        let position = std::mem::take(&mut prompt.expand_position);
+                        self.expand_prompt_resolved(position, true);
+                        camera.triple(window);
+                    },
+                    Some(choice::Result::No) => {
+                        let position = std::mem::take(&mut prompt.expand_position);
+                        self.expand_prompt_resolved(position, false);
+                    },
+                    None => {}
+                }
+            },
+            PlayStateState::End(ref mut end_state) => {
+                if end_state.mouse_input(input) {
+                    return true;
+                } else if let Some(position) = &input_state.mouse_board_position {
+                    if input.is_lclick() && position.depth() < self.board.layers {
+                        position.get_layer_mut(&mut self.board.board, true).expand_or_create();
+                    }
+                }
+            }
+        }
+        false
+    }
+}
+
+impl ExpandPrompt {
+    fn new(expand_position:Position) -> Self {
+        ExpandPrompt { expand_position, 
+            popup: ChoicePopup::new(NewChoicePopupArgs {
+                rect: Anchor::from_center_size(Point::new(0., -80.).wrapped(), Size::new(300., 100.).wrapped()),
+                text: "Expand?", style: STYLE.into(),
+            })
+        }
+    }
+}
+

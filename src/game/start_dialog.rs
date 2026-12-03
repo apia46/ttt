@@ -5,7 +5,7 @@ use crate::{game::STYLE, input::{InputState, MouseInput}, render::Renderer, spac
 
 #[derive(Educe)]
 #[educe(Default)]
-pub struct StartPrompt<T:Context> {
+pub struct StartDialog<T:Context> {
     #[educe(Default=board_size_label())]
     board_size_label:Label<T>,
     #[educe(Default=board_size_switch())]
@@ -51,7 +51,7 @@ fn start_button<T:Context>() -> SimpleButton<'static, T> {
     })
 }
 
-impl<T:Context> StartPrompt<T> {
+impl<T:Context> StartDialog<T> {
     pub fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
         self.board_size_label.draw(renderer, state);
         self.board_size_switch.draw(renderer, state);
