@@ -56,5 +56,9 @@ impl<T:Context> Label<T> {
             }
         }
     }
+
+    pub fn width(&self) -> f64 {
+        self.displayed.as_ref().map_or_default(|(l, _)| l.width() as f64)
+    }
 }
 

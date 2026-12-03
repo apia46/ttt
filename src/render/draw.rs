@@ -45,9 +45,15 @@ impl std::fmt::Debug for TextLayout {
 }
 
 impl TextLayout {
+    #[must_use]
     #[allow(unused)]
     pub fn height(&self) -> f32 {
         self.layout.height()
+    }
+
+    #[must_use]
+    pub fn width(&self) -> f32 {
+        self.layout.full_width()
     }
 }
 

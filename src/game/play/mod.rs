@@ -2,8 +2,10 @@ use vello::{kurbo::{Point, Size, Vec2}, peniko::Color};
 
 use crate::{board::{BoardState, Direction, LayerState, Position, Value}, game::STYLE, input::{InputState, MouseInput}, space::{Camera, Space, anchor::{Anchor, AnchorContext, BottomMiddle, BottomRight}}, ui::{button::simple::{NewSimpleButtonArgs, SimpleButton}, popup::choice::{self, ChoicePopup, NewChoicePopupArgs}}, window::Window};
 
+mod domain;
 mod end;
 
+use domain::Domain;
 pub use end::EndState;
 use macros::parse_color;
 
@@ -15,6 +17,14 @@ impl Player {
         match self {
             Player::X => Value::X,
             Player::O => Value::O,
+        }
+    }
+
+    #[must_use]
+    pub fn other(self) -> Player {
+        match self {
+            Player::X => Player::O,
+            Player::O => Player::X,
         }
     }
 
@@ -42,7 +52,7 @@ impl From<Value> for Option<Option<Player>> {
 pub struct PlayState {
     pub board: BoardState,
     pub turn: Player,
-    pub domain: Position,
+    domain: Domain,
     pub state: PlayStateState,
     pub expand_denied:bool,
     pub home_button:SimpleButton<'static, AnchorContext<BottomRight>>,
@@ -70,11 +80,12 @@ fn home_button() -> SimpleButton<'static, AnchorContext<BottomRight>> {
 
 impl PlayState {
     #[must_use]
-    pub fn new(fixed_size:Option<usize>) -> Self {
+    pub fn new(fixed_size:Option<usize>, seperate_domains:bool) -> Self {
         if let Some(size) = fixed_size {
             let mut board = BoardState::new(size);
-            let domain = vec![Direction::MM; size-1].into();
-            board.board.expand_or_create_to(&domain).expand_or_create();
+            let domain_pos = vec![Direction::MM; size-1].into();
+            board.board.expand_or_create_to(&domain_pos).expand_or_create();
+            let domain = if seperate_domains { Domain::Seperate(domain_pos.clone(), domain_pos) } else { Domain::Shared(domain_pos) };
             PlayState {
                 board,
                 turn: Player::X,
@@ -85,11 +96,13 @@ impl PlayState {
             }
         } else {
             let mut board = BoardState::new(1);
+            let domain_pos = Position::default();
+            let domain = if seperate_domains { Domain::Seperate(domain_pos.clone(), domain_pos) } else { Domain::Shared(domain_pos) };
             board.board.expand_or_create();
             PlayState {
                 board,
                 turn: Player::X,
-                domain: Position::default(),
+                domain,
                 state: PlayStateState::Play,
                 expand_denied: false,
                 home_button: home_button()
@@ -104,10 +117,15 @@ impl PlayState {
         }
     }
 
+    #[must_use]
+    pub fn get_domain(&self, player:Player) -> &Position {
+        self.domain.current(player)
+    }
+
     pub fn try_place_at(&mut self, position:&Position) {
         let filled = position.get_stack(&self.board.board).iter().any(|(_, l)| l.value.is_full());
         let layer = position.get_layer_mut(&mut self.board.board, true);
-        if !(layer.value == Value::Empty && position.within(&self.domain) && !filled) { return }
+        if !(layer.value == Value::Empty && position.within(&self.domain.current(self.turn)) && !filled) { return }
         layer.value = self.turn.to_value();
         // update values
         let mut pos_curr = position.out_one().unwrap();
@@ -163,6 +181,7 @@ impl PlayState {
         self.set_domain(if expand { position } else { position.without(0).unwrap() });
     }
 
+    /// turn should have progressed at this point
     fn set_domain(&mut self, to:Position) {
         self.board.board.get_or_create_to(&to).get_or_create();
         let mut directions = vec![];
@@ -170,8 +189,8 @@ impl PlayState {
             if layer.value.is_full() { break }
             directions.push(direction);
         }
-        self.domain = directions.into();
-        self.board.board.expand_or_create_to(&self.domain).expand_or_create();
+        *self.domain.current_mut(self.turn.other()) = directions.into();
+        self.board.board.expand_or_create_to(&self.domain.current(self.turn)).expand_or_create();
     }
 
     pub fn mouse_moved(&mut self, input_state:&mut InputState, window:&Window, camera:&Camera) {

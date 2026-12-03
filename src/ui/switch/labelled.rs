@@ -1,12 +1,13 @@
 use vello::{kurbo::{Point, Vec2}, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space}, ui::{self, label::{self, Label, NewLabelArgs}, switch::{NewSwitchArgs, Switch}}};
+use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space, offset::OffsetContext}, ui::{self, label::{self, Label, NewLabelArgs}, switch::{NewSwitchArgs, Switch}}};
 
 pub struct LabelledSwitch<T:Context> {
-    inner: Switch<T>,
+    inner: Switch<(T, OffsetContext)>,
     text_off: &'static str,
     text_on: &'static str,
-    label: Label<T>,
+    label_pre: Label<T>,
+    label_post: Label<(T, OffsetContext)>,
 }
 
 pub struct NewLabelledSwitchArgs<T:Context> {
@@ -14,6 +15,7 @@ pub struct NewLabelledSwitchArgs<T:Context> {
     pub value: bool,
     pub style: Style,
     pub disabled: bool,
+    pub text_desc: &'static str,
     pub text_off: &'static str,
     pub text_on: &'static str,
 }
@@ -34,35 +36,50 @@ impl From<ui::Style> for Style {
     }
 }
 
+macro_rules! state {
+    ($self:expr, $state:expr) => {
+        ($state, Vec2::new($self.label_pre.width() + 20., 0.))
+    };
+}
+
 impl<T:Context> LabelledSwitch<T> {
     pub fn new(args:NewLabelledSwitchArgs<T>) -> Self {
-        let NewLabelledSwitchArgs { position, value, style, disabled, text_off, text_on } = args;
+        let NewLabelledSwitchArgs { position, value, style, disabled, text_desc, text_off, text_on } = args;
         let Style { back_color, fill_color, knob_color, font_size, text_color } = style;
+        let position_c = position.cast();
         LabelledSwitch {
-            inner: Switch::new(NewSwitchArgs { position, value, back_color, fill_color, knob_color, disabled }),
+            inner: Switch::new(NewSwitchArgs { position: position_c, value, back_color, fill_color, knob_color, disabled }),
             text_off, text_on,
-            label: Label::new(NewLabelArgs {
-                text: if value { text_on } else { text_off }.into(), position: position+Vec2::new(40., 0.).wrapped(),
+            label_pre: Label::new(NewLabelArgs {
+                text: text_desc.into(), position, style: label::Style { font_size, text_color }, center: (false, true)
+            }),
+            label_post: Label::new(NewLabelArgs {
+                text: if value { text_on } else { text_off }.into(), position: position_c+Vec2::new(40., 0.).wrapped(),
                 style: label::Style { font_size, text_color }, center: (false, true)
             })
         }
     }
 
     pub fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
-        self.inner.draw(renderer, state);
-        self.label.draw(renderer, state);
+        self.label_pre.draw(renderer, state);
+        self.inner.draw(renderer, state!(self, state));
+        self.label_post.draw(renderer, state!(self, state));
     }
 
     pub fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) -> bool {
-        self.inner.mouse_moved(input_state, state)
+        self.inner.mouse_moved(input_state, state!(self, state))
     }
 
     pub fn mouse_input(&mut self, input:&mut MouseInput) -> Option<bool> {
         let result = self.inner.mouse_input(input);
         if let Some(value) = result {
-            self.label.text = if value { self.text_on } else { self.text_off }.into()
+            self.label_post.text = if value { self.text_on } else { self.text_off }.into()
         }
         result
+    }
+
+    pub fn value(&self) -> bool {
+        self.inner.value
     }
 }
 

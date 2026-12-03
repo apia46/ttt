@@ -35,8 +35,8 @@ pub struct StartState {
 }
 
 impl GameState {
-    pub fn start_game(&mut self, fixed_size:Option<usize>) {
-        *self = GameState::Play(PlayState::new(fixed_size));
+    pub fn start_game(&mut self, fixed_size:Option<usize>, seperate_domains:bool) {
+        *self = GameState::Play(PlayState::new(fixed_size, seperate_domains));
     }
 
     fn restart(&mut self) {
@@ -59,7 +59,8 @@ impl GameState {
             GameState::Start(start_state) => {
                 if start_state.dialog.mouse_input(input) {
                     let fixed_size = start_state.dialog.fixed_size();
-                    self.start_game(fixed_size);
+                    let seperate_domains = start_state.dialog.seperate_domains();
+                    self.start_game(fixed_size, seperate_domains);
                 }
             },
             GameState::Play(play_state) => {

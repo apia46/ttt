@@ -46,7 +46,8 @@ struct DrawSceneState {
     #[educe(Default=true)]
     matching_mouse_position: bool,
     #[educe(Default=true)]
-    in_domain: bool,
+    in_domain_x: bool,
+    in_domain_o: bool,
     filled: Option<Option<Player>>,
 }
 
@@ -62,26 +63,32 @@ impl Renderer {
                 for (value, s) in play_state.board.iter_terminal_visible(
                     || DrawSceneState {
                             matching_mouse_position: input_state.mouse_board_position.is_some(),
-                            in_domain: !matches!(play_state.state, PlayStateState::End(_)),
+                            in_domain_x: !matches!(play_state.state, PlayStateState::End(_)),
+                            in_domain_o: !matches!(play_state.state, PlayStateState::End(_)),
                             ..Default::default()
                         },
                     |prev, direction, layer| {
                         let scale = prev.scale / 3.;
                         let matching_mouse_position = prev.matching_mouse_position && input_state.mouse_board_position.as_ref().is_some_and(|p| p.matches_at(direction, prev.layer));
-                        let in_domain = prev.in_domain && (play_state.domain.depth() <= prev.layer || play_state.domain.matches_at(direction, prev.layer));
+                        let domain_x = play_state.get_domain(Player::X);
+                        let in_domain_x = prev.in_domain_x && (domain_x.depth() <= prev.layer || domain_x.matches_at(direction, prev.layer));
+                        let domain_o = play_state.get_domain(Player::O);
+                        let in_domain_o = prev.in_domain_o && (domain_o.depth() <= prev.layer || domain_o.matches_at(direction, prev.layer));
                         let filled = prev.filled.or_else(|| layer.value.into());
                         DrawSceneState {
                             scale, pos: prev.pos + direction * scale, layer: prev.layer + 1,
-                            matching_mouse_position, in_domain, filled
+                            matching_mouse_position, in_domain_x, in_domain_o, filled
                         }
                     }
                 ) {
                     let half_size = Vec2::new(0.5, 0.5).wrapped() * s.scale;
                     let rect = World::<Rect>::from_points(s.pos - half_size, s.pos + half_size);
-                    let mut fill = match (s.in_domain, s.filled) {
-                        (true, None) => parse_color!("#ffffff44"),
-                        (_, Some(player)) => Player::color(player).with_alpha(0.4),
-                        (false, None) => parse_color!("#0000"),
+                    let mut fill = match (s.in_domain_x, s.in_domain_o, s.filled) {
+                        (true, true, None) => parse_color!("#ffffff44"),
+                        (true, false, None) => Player::color(Some(Player::X)).with_alpha(0.2),
+                        (false, true, None) => Player::color(Some(Player::O)).with_alpha(0.2),
+                        (false, false, None) => parse_color!("#0000"),
+                        (_, _, Some(player)) => Player::color(player).with_alpha(0.4),
                     };
                     if s.matching_mouse_position {
                         fill = fill.lerp(Color::WHITE, 0.2, HueDirection::Shorter);
