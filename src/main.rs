@@ -17,6 +17,7 @@ mod input;
 mod state;
 mod game;
 mod ui;
+mod save;
 
 struct Game {
     window: Window,

@@ -18,8 +18,11 @@ impl MouseInput {
         MouseInput { state, button, consumed: false }
     }
 
-    pub fn is_lclick(&self) -> bool {
-        matches!(self, MouseInput { state: ElementState::Released, button: MouseButton::Left, consumed: false })
+    #[must_use]
+    pub fn consume_lclick(&mut self) -> bool {
+        let is = matches!(self, MouseInput { state: ElementState::Released, button: MouseButton::Left, consumed: false });
+        if is { self.consumed = true; }
+        is
     }
 }
 

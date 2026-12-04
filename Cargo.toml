@@ -20,4 +20,9 @@ num-traits = "0.2.19"
 num_enum = "0.7.6"
 vello_common = "0.4.0"
 rfd = "0.18.0"
+serde = { version = "1.0.229", features = ["derive"] }
+postcard = { version = "1.2.0", features = ["use-std"], default-features = false }
+anyhow = "1.0.105"
+dirs-next = "2.0.0"
+directories = "6.0.0"
 

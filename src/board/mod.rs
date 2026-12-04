@@ -1,6 +1,7 @@
 use std::{io::Cursor, sync::{LazyLock, Arc}, ops::{Add, AddAssign, Index, IndexMut, Mul}};
 
 use num_enum::TryFromPrimitive;
+use serde::{Deserialize, Serialize};
 use vello::{kurbo::Vec2, peniko::{Blob, ImageData, ImageAlphaType}};
 use vello_common::pixmap::Pixmap;
 
@@ -13,12 +14,13 @@ pub use position::Position;
 use crate::space::{Space, World};
 
 // a recursive tic tac toe board
+#[derive(Serialize, Deserialize)]
 pub struct BoardState {
     pub layers: usize,
     pub board: LayerState,
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Value {
     X, O, Tie, Some, #[default] Empty,
 }
@@ -61,7 +63,7 @@ impl Value {
     }
 }
 
-#[derive(Clone, Copy, TryFromPrimitive, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, TryFromPrimitive, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[repr(u8)]
 pub enum Direction {
     TL, TM, TR,
@@ -76,7 +78,7 @@ impl Direction {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, Serialize, Deserialize)]
 pub struct LayerState {
     pub value: Value,
     pub content: Option<LayerContent>
@@ -162,6 +164,7 @@ impl LayerState {
     }
 }
 
+#[derive(Serialize, Deserialize)]
 pub struct LayerContent {
     pub expanded: bool, // whether or not this is visibly expanded
     further: Box<[LayerState; 9]>,

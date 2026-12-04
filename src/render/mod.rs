@@ -114,6 +114,7 @@ impl Renderer {
                     }
                 }
                 play_state.home_button.draw(self, window);
+                play_state.save_button.draw(self, window);
             },
         }
         &self.scene

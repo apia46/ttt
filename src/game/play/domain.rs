@@ -1,5 +1,8 @@
+use serde::{Deserialize, Serialize};
+
 use crate::{board::Position, game::Player};
 
+#[derive(Serialize, Deserialize)]
 pub enum Domain {
     Shared(Position),
     Seperate(Position, Position),

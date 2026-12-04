@@ -13,6 +13,8 @@ pub struct StartDialog<T:Context> {
     board_size:BoardSize<T>,
     #[educe(Default=start_button())]
     start_button:SimpleButton<'static, T>,
+    #[educe(Default=load_button())]
+    pub load_button:SimpleButton<'static, T>,
 }
 
 #[derive(Educe)]
@@ -51,6 +53,18 @@ fn start_button<T:Context>() -> SimpleButton<'static, T> {
     })
 }
 
+#[must_use]
+fn load_button<T:Context>() -> SimpleButton<'static, T> {
+    SimpleButton::new(NewSimpleButtonArgs {
+        rect: Contexted::from_center_size(Point::new(150., 200.).wrapped(), Size::new(150., 50.).wrapped()),
+        text: "Load from file", style: STYLE.into(), disabled: false,
+    })
+}
+
+pub enum Outcome {
+    New, LoadFromFile
+}
+
 impl<T:Context> StartDialog<T> {
     pub fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
         self.board_size_switch.draw(renderer, state);
@@ -62,6 +76,7 @@ impl<T:Context> StartDialog<T> {
             }
         }
         self.start_button.draw(renderer, state);
+        self.load_button.draw(renderer, state);
     }
 
     pub fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) -> bool {
@@ -74,11 +89,11 @@ impl<T:Context> StartDialog<T> {
             }
         }
         self.start_button.mouse_moved(input_state, state);
+        self.load_button.mouse_moved(input_state, state);
         true
     }
 
-    /// returns whether or not the game is started
-    pub fn mouse_input(&mut self, input:&mut MouseInput) -> bool {
+    pub fn mouse_input(&mut self, input:&mut MouseInput) -> Option<Outcome> {
         if let Some(result) = self.board_size_switch.mouse_input(input) {
             self.board_size = if !result { BoardSize::Fixed(fixed_board_size_slider()) }
             else { BoardSize::Dynamic };
@@ -90,7 +105,9 @@ impl<T:Context> StartDialog<T> {
                 slider.mouse_input(input);
             }
         }
-        self.start_button.mouse_input(input)
+        if self.start_button.mouse_input(input) { Some(Outcome::New) }
+        else if self.load_button.mouse_input(input) { Some(Outcome::LoadFromFile) }
+        else { None }
     }
 
     pub fn fixed_size(&self) -> Option<usize> {

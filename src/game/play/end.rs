@@ -1,9 +1,12 @@
+use serde::{Deserialize, Serialize};
 use vello::kurbo::{Point, Size};
 
 use crate::{game::{Player, STYLE}, input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Camera, Space, World, anchor::{Anchor, AnchorContext, BottomMiddle}}, ui::button::simple::{NewSimpleButtonArgs, SimpleButton}, window::Window};
 
+#[derive(Serialize, Deserialize)]
 pub struct EndState {
     winner: Option<Player>,
+    #[serde(skip)] #[serde(default="restart_button")]
     restart_button: SimpleButton<'static, AnchorContext<BottomMiddle>>,
 }
 

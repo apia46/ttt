@@ -1,6 +1,7 @@
+use serde::{Deserialize, Serialize};
 use vello::{kurbo::{Point, Size, Vec2}, peniko::Color};
 
-use crate::{board::{BoardState, Direction, LayerState, Position, Value}, game::STYLE, input::{InputState, MouseInput}, space::{Camera, Space, anchor::{Anchor, AnchorContext, BottomMiddle, BottomRight}}, ui::{button::simple::{NewSimpleButtonArgs, SimpleButton}, popup::choice::{self, ChoicePopup, NewChoicePopupArgs}}, window::Window};
+use crate::{board::{BoardState, Direction, LayerState, Position, Value}, game::STYLE, input::{InputState, MouseInput}, save, space::{Camera, Space, anchor::{Anchor, AnchorContext, BottomMiddle, BottomRight}}, ui::{button::simple::{NewSimpleButtonArgs, SimpleButton}, popup::choice::{self, ChoicePopup, NewChoicePopupArgs}}, window::Window};
 
 mod domain;
 mod end;
@@ -9,7 +10,7 @@ use domain::Domain;
 pub use end::EndState;
 use macros::parse_color;
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub enum Player { X, O }
 impl Player {
     #[must_use]
@@ -49,24 +50,30 @@ impl From<Value> for Option<Option<Player>> {
     }
 }
 
+#[derive(Serialize, Deserialize)]
 pub struct PlayState {
     pub board: BoardState,
     pub turn: Player,
     domain: Domain,
     pub state: PlayStateState,
     pub expand_denied:bool,
+    #[serde(skip)] #[serde(default="home_button")]
     pub home_button:SimpleButton<'static, AnchorContext<BottomRight>>,
+    #[serde(skip)] #[serde(default="save_button")]
+    pub save_button:SimpleButton<'static, AnchorContext<BottomRight>>,
 }
 
-#[derive(Default)]
+#[derive(Default, Serialize, Deserialize)]
 pub enum PlayStateState {
     #[default] Play,
     ExpandPrompt(ExpandPrompt),
     End(EndState),
 }
 
+#[derive(Serialize, Deserialize)]
 pub struct ExpandPrompt {
     pub expand_position:Position,
+    #[serde(skip)] #[serde(default="expand_popup")]
     pub popup:ChoicePopup<'static, AnchorContext<BottomMiddle>>,
 }
 
@@ -75,6 +82,14 @@ fn home_button() -> SimpleButton<'static, AnchorContext<BottomRight>> {
     SimpleButton::new(NewSimpleButtonArgs {
         rect: Anchor::from_center_size(Point::new(-30., -30.).wrapped(), Size::new(40., 40.).wrapped()),
         text: "Home", style: STYLE.into(), disabled: false,
+    })
+}
+
+#[must_use]
+fn save_button() -> SimpleButton<'static, AnchorContext<BottomRight>> {
+    SimpleButton::new(NewSimpleButtonArgs {
+        rect: Anchor::from_center_size(Point::new(-90., -30.).wrapped(), Size::new(40., 40.).wrapped()),
+        text: "Save", style: STYLE.into(), disabled: false,
     })
 }
 
@@ -93,6 +108,7 @@ impl PlayState {
                 state: PlayStateState::Play,
                 expand_denied: true,
                 home_button: home_button(),
+                save_button: save_button(),
             }
         } else {
             let mut board = BoardState::new(1);
@@ -105,7 +121,8 @@ impl PlayState {
                 domain,
                 state: PlayStateState::Play,
                 expand_denied: false,
-                home_button: home_button()
+                home_button: home_button(),
+                save_button: save_button(),
             }
         }
     }
@@ -197,6 +214,7 @@ impl PlayState {
         let world_position = input_state.mouse_position.convert(camera);
         input_state.mouse_board_position = Position::from_vec2_visible(world_position.to_vec2() / crate::board::BOARD_SIZE + Vec2::new(0.5, 0.5).wrapped(), &self.board.board);
         self.home_button.mouse_moved(input_state, window);
+        self.save_button.mouse_moved(input_state, window);
         match self.state {
             PlayStateState::Play => {},
             PlayStateState::ExpandPrompt(ref mut prompt) => {
@@ -211,12 +229,11 @@ impl PlayState {
     // returns whether or not the game has restarted
     #[must_use]
     pub fn mouse_input(&mut self, input_state:&InputState, input:&mut MouseInput, window:&Window, camera:&mut Camera) -> bool {
-        if self.home_button.mouse_input(input) {
-            camera.home(window);
-        }
+        if self.home_button.mouse_input(input) { camera.home(window); }
+        if self.save_button.mouse_input(input) { save::save(self).unwrap(); }
         match self.state {
             PlayStateState::Play => {
-                if input.is_lclick() {
+                if input.consume_lclick() {
                     if let Some(position) = &input_state.mouse_board_position {
                         if position.depth() == self.board.layers {
                             self.try_place_at(position);
@@ -242,7 +259,7 @@ impl PlayState {
                 if end_state.mouse_input(input) {
                     return true;
                 } else if let Some(position) = &input_state.mouse_board_position {
-                    if input.is_lclick() && position.depth() < self.board.layers {
+                    if input.consume_lclick() && position.depth() < self.board.layers {
                         position.get_layer_mut(&mut self.board.board, true).expand_or_create();
                     }
                 }
@@ -254,12 +271,14 @@ impl PlayState {
 
 impl ExpandPrompt {
     fn new(expand_position:Position) -> Self {
-        ExpandPrompt { expand_position, 
-            popup: ChoicePopup::new(NewChoicePopupArgs {
-                rect: Anchor::from_center_size(Point::new(0., -80.).wrapped(), Size::new(300., 100.).wrapped()),
-                text: "Expand?", style: STYLE.into(),
-            })
-        }
+        ExpandPrompt { expand_position, popup: expand_popup() }
     }
+}
+
+fn expand_popup() -> ChoicePopup<'static, AnchorContext<BottomMiddle>> {
+    ChoicePopup::new(NewChoicePopupArgs {
+        rect: Anchor::from_center_size(Point::new(0., -80.).wrapped(), Size::new(300., 100.).wrapped()),
+        text: "Expand?", style: STYLE.into(),
+    })
 }
 

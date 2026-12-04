@@ -1,9 +1,10 @@
+use serde::{Deserialize, Serialize};
 use vello::kurbo::Vec2;
 
 use crate::{board::{Direction, LayerContent, LayerState}, space::{Space, World}};
 
 // from big layers down to small layers
-#[derive(Default, Clone, Debug)]
+#[derive(Default, Clone, Debug, Serialize, Deserialize)]
 pub struct Position(pub(super) Box<[Direction]>);
 
 #[derive(Clone, Copy, Debug)]

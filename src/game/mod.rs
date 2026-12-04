@@ -1,7 +1,7 @@
 use educe::Educe;
 use macros::parse_color;
 
-use crate::{input::{InputState, MouseInput}, space::{Camera, anchor::{AnchorContext, MiddleMiddle}}, ui, window::Window};
+use crate::{game::start_dialog::Outcome, input::{InputState, MouseInput}, save, space::{Camera, anchor::{AnchorContext, MiddleMiddle}}, ui, window::Window};
 
 mod start_dialog;
 mod play;
@@ -57,10 +57,19 @@ impl GameState {
     pub fn mouse_input(&mut self, input_state:&InputState, input:&mut MouseInput, window:&Window, camera:&mut Camera) {
         match self {
             GameState::Start(start_state) => {
-                if start_state.dialog.mouse_input(input) {
-                    let fixed_size = start_state.dialog.fixed_size();
-                    let seperate_domains = start_state.dialog.seperate_domains();
-                    self.start_game(fixed_size, seperate_domains);
+                match start_state.dialog.mouse_input(input) {
+                    Some(Outcome::New) => {
+                        let fixed_size = start_state.dialog.fixed_size();
+                        let seperate_domains = start_state.dialog.seperate_domains();
+                        self.start_game(fixed_size, seperate_domains);
+                    },
+                    Some(Outcome::LoadFromFile) => {
+                        match save::load() {
+                            Ok(state) => { *self = GameState::Play(state); },
+                            Err(e) => { println!("{e:?}"); }
+                        }
+                    },
+                    None => {}
                 }
             },
             GameState::Play(play_state) => {
