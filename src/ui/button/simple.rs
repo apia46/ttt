@@ -1,6 +1,6 @@
 use vello::{kurbo::Rect, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted}, ui::{self, Populate, button::{Button, NewButtonArgs}, layout::{Interact, Positioned}}};
+use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted}, ui::{self, Populate, button::{Button, NewButtonArgs}, Interact, Draw}};
 
 /// a simple button that makes its text the first time its rendered
 pub struct SimpleButton<'a, T:Context> {
@@ -48,7 +48,7 @@ impl<'a, T:Context> SimpleButton<'a, T> {
     }
 }
 
-impl<T:Context> Positioned<T> for SimpleButton<'_, T> {
+impl<T:Context> Draw<T> for SimpleButton<'_, T> {
     fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
         self.inner.text.populate(renderer, draw::BuildTextArgs {
             text: self.text, font_size: self.style.font_size, color: self.style.text_color, center: (true, true)

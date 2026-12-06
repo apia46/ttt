@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use vello::kurbo::{Point, Size};
 
-use crate::{game::{Player, STYLE}, input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Camera, Space, World, anchor::{Anchor, AnchorContext, BottomMiddle}}, ui::{button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::{Interact, Positioned}}, window::Window};
+use crate::{game::{Player, STYLE}, input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Camera, Space, World, anchor::{Anchor, AnchorContext, BottomMiddle}}, ui::{button::simple::{NewSimpleButtonArgs, SimpleButton}, Interact, Draw}, window::Window};
 
 #[derive(Serialize, Deserialize)]
 pub struct EndState {

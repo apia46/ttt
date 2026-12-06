@@ -1,6 +1,6 @@
 use vello::{kurbo::{Point, Rect, Size}, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted, Space, offset::OffsetContext}, ui::{self, Populate, button::{self, simple::{NewSimpleButtonArgs, SimpleButton}}, layout::{Interact, Positioned}, popup::{NewPopupArgs, Popup}}};
+use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted, Space, offset::OffsetContext}, ui::{self, Populate, button::{self, simple::{NewSimpleButtonArgs, SimpleButton}}, Interact, Draw, popup::{NewPopupArgs, Popup}}};
 
 pub struct ChoicePopup<'a, T:Context> {
     inner: Popup<T>,
@@ -92,7 +92,7 @@ impl<'a, T:Context> ChoicePopup<'a, T> {
     }
 }
 
-impl<T:Context> Positioned<T> for ChoicePopup<'_, T> {
+impl<T:Context> Draw<T> for ChoicePopup<'_, T> {
     fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
         self.inner.text.populate(renderer, draw::BuildTextArgs {
             text: self.text, font_size: self.style.font_size, color: self.style.text_color, center: (true, true)

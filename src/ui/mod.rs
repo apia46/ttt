@@ -1,7 +1,7 @@
-use vello::peniko::Color;
+use vello::{kurbo::Rect, peniko::Color};
 use winit::event::{ElementState, MouseButton};
 
-use crate::{input::MouseInput, render::{Renderer, draw::{self, TextLayout}}};
+use crate::{input::{InputState, MouseInput}, render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted}};
 
 pub mod layout;
 
@@ -86,6 +86,15 @@ impl FourInteractState {
         self.pressed = pressed;
         triggered
     }
+}
+
+pub trait Draw<T:Context> {
+    fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>);
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Contexted<Rect, T>;
+}
+
+pub trait Interact<T:Context> : Draw<T> {
+    fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>);
 }
 
 trait Populate {

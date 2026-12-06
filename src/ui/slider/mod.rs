@@ -2,7 +2,7 @@ use std::range::RangeInclusive;
 
 use vello::{kurbo::{Circle, Line, Point, Rect, Vec2}, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted, Space}, ui::{FourInteractState, layout::Positioned}, util::RangeLerp};
+use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted, Space}, ui::{FourInteractState, Draw}, util::RangeLerp};
 
 const LINE_RADIUS:f64 = 4.;
 const KNOB_RADIUS:f64 = 8.;
@@ -59,7 +59,7 @@ impl<T:Context> Slider<T> {
     }
 }
 
-impl<T:Context> Positioned<T> for Slider<T> {
+impl<T:Context> Draw<T> for Slider<T> {
     fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
         renderer.draw_line(draw::DrawLineArgs {
             line: self.line, stroke: (LINE_RADIUS*2., self.back_color)

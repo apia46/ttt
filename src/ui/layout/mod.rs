@@ -2,10 +2,10 @@ use std::ops::{Deref, DerefMut};
 use macros::parse_color;
 use vello::kurbo::{Rect, Vec2};
 
-use crate::{input::InputState, render::{Renderer, draw}, space::{Context, Contexted, Space}, ui::layout::items::Positionable };
+use crate::{input::InputState, render::{Renderer, draw}, space::{Context, Contexted, Space}, ui::{Draw, Interact, layout::items::Positionable} };
 
 mod items;
-pub use items::{Interact, Positioned, Item, ItemsHolder};
+pub use items::{Item, ItemsHolder};
 
 macro_rules! item {
     ($ty:ident<$lifetime:lifetime, $context:ty>) => {
@@ -17,24 +17,30 @@ macro_rules! item {
 }
 pub(crate) use item;
 
+macro_rules! layout_container {
+    ($flow:expr, $itemsty:ident, $gen:ident, $spacing:expr, $($contents:tt)*) => {
+        crate::ui::layout::Container {
+            flow: $flow,
+            spacing: $spacing,
+            contents: { let mut v = vec![]; crate::ui::layout::layout_recurse!($itemsty, $gen, v, $($contents)*); v },
+            rect: None,
+        }
+    };
+}
+pub(crate) use layout_container;
+
 macro_rules! layout_recurse {
     ($itemsty:ident, $gen:ident, $v:ident,) => {};
     ($itemsty:ident, $gen:ident, $v:ident, #vert($spacing:expr) { $($contents:tt)* }, $($tail:tt)*) => {
-        $v.push(crate::ui::layout::LayoutPart::Container(crate::ui::layout::Container {
-            flow: crate::ui::layout::FlowDirection::Vertical,
-            spacing: $spacing,
-            contents: { let mut v = vec![]; crate::ui::layout::layout_recurse!($itemsty, $gen, v, $($contents)*); v },
-            rect: None,
-        }));
+        $v.push(crate::ui::layout::LayoutPart::Container(
+            crate::ui::layout::layout_container!(crate::ui::layout::FlowDirection::Vertical, $itemsty, $gen, $spacing, $($contents)*))
+        );
         crate::ui::layout::layout_recurse!($itemsty, $gen, $v, $($tail)*)
     };
     ($itemsty:ident, $gen:ident, $v:ident, #horiz($spacing:expr) { $($contents:tt)* }, $($tail:tt)*) => {
-        $v.push(crate::ui::layout::LayoutPart::Container(crate::ui::layout::Container {
-            flow: crate::ui::layout::FlowDirection::Horizontal,
-            spacing: $spacing,
-            contents: { let mut v = vec![]; crate::ui::layout::layout_recurse!($itemsty, $gen, v, $($contents)*); v },
-            rect: None,
-        }));
+        $v.push(crate::ui::layout::LayoutPart::Container(
+            crate::ui::layout::layout_container!(crate::ui::layout::FlowDirection::Horizontal, $itemsty, $gen, $spacing, $($contents)*))
+        );
         crate::ui::layout::layout_recurse!($itemsty, $gen, $v, $($tail)*)
     };
     ($itemsty:ident, $gen:ident, $v:ident, $($name:ident).*, $($tail:tt)*) => {
@@ -48,23 +54,13 @@ macro_rules! make_layout {
     ($items:ident : $itemsty:ident<$gen:ident>, #vert($spacing:expr) { $($contents:tt)* }) => {
         crate::ui::layout::Layout {
             items: $items,
-            inner: crate::ui::layout::Container {
-                flow: crate::ui::layout::FlowDirection::Vertical,
-                spacing: $spacing,
-                contents: { let mut v = vec![]; crate::ui::layout::layout_recurse!($itemsty, $gen, v, $($contents)*); v },
-                rect: None,
-            }
+            inner: crate::ui::layout::layout_container!(crate::ui::layout::FlowDirection::Vertical, $itemsty, $gen, $spacing, $($contents)*),
         }
     };
     ($items:ident : $itemsty:ident<$gen:ident>, #horiz($spacing:expr) { $($contents:tt)* }) => {
         crate::ui::layout::Layout {
             items: $items,
-            inner: crate::ui::layout::Container {
-                flow: crate::ui::layout::FlowDirection::Horizontal,
-                spacing: $spacing,
-                contents: { let mut v = vec![]; crate::ui::layout::layout_recurse!($itemsty, $gen, v, $($contents)*); v },
-                rect: None,
-            }
+            inner: crate::ui::layout::layout_container!(crate::ui::layout::FlowDirection::Horizontal, $itemsty, $gen, $spacing, $($contents)*),
         }
     };
 }
@@ -72,7 +68,7 @@ pub(crate) use make_layout;
 
 macro_rules! interact {
     (&mut $($name:ident).*) => {
-        &mut $($name).* as &mut dyn crate::ui::layout::Interact<T>
+        &mut $($name).* as &mut dyn crate::ui::Interact<T>
     };
 }
 pub(crate) use interact;
@@ -128,7 +124,6 @@ impl<T:ItemsHolder<U>, U:Context> Container<T, U> {
         let mut rect = Rect::ZERO.wrapped();
         for part in &mut self.contents {
             let part_rect = part.update_positioning(items, renderer, offset);
-            dbg!(part_rect);
             match self.flow {
                 FlowDirection::Vertical => offset.y += part_rect.as_ref().height() + self.spacing,
                 FlowDirection::Horizontal => offset.x += part_rect.as_ref().width() + self.spacing,
@@ -163,7 +158,7 @@ impl<T:ItemsHolder<U>, U:Context> DerefMut for Layout<T, U> {
     }
 }
 
-impl<T:ItemsHolder<U>+Default, U:Context> Positioned<U> for Layout<T, U> {
+impl<T:ItemsHolder<U>+Default, U:Context> Draw<U> for Layout<T, U> {
     fn draw(&mut self, renderer:&mut Renderer, state:U::State<'_>) {
         self.inner.update_positioning(&mut self.items, renderer, Vec2::ZERO);
         self.inner.draw(&mut self.items, renderer, state);

@@ -1,6 +1,6 @@
 use vello::{kurbo::{Circle, Line, Point, Rect, Vec2}, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted, Space}, ui::{FourInteractState, layout::{Interact, Positioned}}};
+use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted, Space}, ui::{FourInteractState, Interact, Draw}};
 
 const LINE_RADIUS:f64 = 6.;
 const KNOB_RADIUS:f64 = 8.;
@@ -53,7 +53,7 @@ impl<T:Context> Switch<T> {
     }
 }
 
-impl<T:Context> Positioned<T> for Switch<T> {
+impl<T:Context> Draw<T> for Switch<T> {
     fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
         renderer.draw_line(draw::DrawLineArgs {
             line: self.line(), stroke: (LINE_RADIUS*2., self.back_color)

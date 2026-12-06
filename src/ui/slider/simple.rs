@@ -2,7 +2,7 @@ use std::range::RangeInclusive;
 
 use vello::{kurbo::{Line, Point, Rect}, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, offset::OffsetContext}, ui::{self, label::{self, Label, NewLabelArgs}, layout::Positioned, slider::{NewSliderArgs, Slider}}};
+use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, offset::OffsetContext}, ui::{self, label::{self, Label, NewLabelArgs}, Draw, slider::{NewSliderArgs, Slider}}};
 
 pub struct SimpleSlider<T:Context> {
     inner: Slider<T>,
@@ -60,7 +60,7 @@ impl<T:Context> SimpleSlider<T> {
     }
 }
 
-impl<T:Context> Positioned<T> for SimpleSlider<T> {
+impl<T:Context> Draw<T> for SimpleSlider<T> {
     fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
         self.inner.draw(renderer, state);
         self.value_indicator.draw(renderer, (state, self.inner.knob_position().to_vec2().to_inner()));

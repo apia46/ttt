@@ -1,7 +1,9 @@
+use educe::Educe;
 use serde::{Deserialize, Serialize};
-use vello::{kurbo::{Point, Size, Vec2}, peniko::Color};
+use vello::{kurbo::{Point, Rect, Size, Vec2}, peniko::Color};
+use vello_common::color::HueDirection;
 
-use crate::{board::{BoardState, Direction, LayerState, Position, Value}, game::STYLE, input::{InputState, MouseInput}, save, space::{Camera, Space, anchor::{Anchor, AnchorContext, BottomMiddle, BottomRight}}, ui::{button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::Interact, popup::choice::{self, ChoicePopup, NewChoicePopupArgs}}, window::Window};
+use crate::{board::{BoardState, Direction, LayerState, Position, Value}, game::STYLE, input::{InputState, MouseInput}, render::{Renderer, draw}, save, space::{Camera, Screen, Space, World, anchor::{Anchor, AnchorContext, BottomMiddle, BottomRight}}, ui::{Draw, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, popup::choice::{self, ChoicePopup, NewChoicePopupArgs}}, window::Window};
 
 mod domain;
 mod end;
@@ -55,16 +57,16 @@ pub struct PlayState {
     pub board: BoardState,
     pub turn: Player,
     domain: Domain,
-    pub state: PlayStateState,
-    pub expand_denied:bool,
+    state: PlayStateState,
+    expand_denied:bool,
     #[serde(skip)] #[serde(default="home_button")]
-    pub home_button:SimpleButton<'static, AnchorContext<BottomRight>>,
+    home_button:SimpleButton<'static, AnchorContext<BottomRight>>,
     #[serde(skip)] #[serde(default="save_button")]
-    pub save_button:SimpleButton<'static, AnchorContext<BottomRight>>,
+    save_button:SimpleButton<'static, AnchorContext<BottomRight>>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
-pub enum PlayStateState {
+enum PlayStateState {
     #[default] Play,
     ExpandPrompt(ExpandPrompt),
     End(EndState),
@@ -267,6 +269,79 @@ impl PlayState {
         }
         false
     }
+
+    pub fn draw(&mut self, renderer:&mut Renderer, input_state:&InputState, window:&Window, camera:&Camera) {
+        for (value, s) in self.board.iter_terminal_visible(
+            || DrawSceneState {
+                    matching_mouse_position: input_state.mouse_board_position.is_some(),
+                    in_domain_x: !matches!(self.state, PlayStateState::End(_)),
+                    in_domain_o: !matches!(self.state, PlayStateState::End(_)),
+                    ..Default::default()
+                },
+            |prev, direction, layer| {
+                let scale = prev.scale / 3.;
+                let matching_mouse_position = prev.matching_mouse_position && input_state.mouse_board_position.as_ref().is_some_and(|p| p.matches_at(direction, prev.layer));
+                let domain_x = self.get_domain(Player::X);
+                let in_domain_x = prev.in_domain_x && (domain_x.depth() <= prev.layer || domain_x.matches_at(direction, prev.layer));
+                let domain_o = self.get_domain(Player::O);
+                let in_domain_o = prev.in_domain_o && (domain_o.depth() <= prev.layer || domain_o.matches_at(direction, prev.layer));
+                let filled = prev.filled.or_else(|| layer.value.into());
+                DrawSceneState {
+                    scale, pos: prev.pos + direction * scale, layer: prev.layer + 1,
+                    matching_mouse_position, in_domain_x, in_domain_o, filled
+                }
+            }
+        ) {
+            let half_size = Vec2::new(0.5, 0.5).wrapped() * s.scale;
+            let rect = World::<Rect>::from_points(s.pos - half_size, s.pos + half_size);
+            let mut fill = match (s.in_domain_x, s.in_domain_o, s.filled) {
+                (true, true, None) => parse_color!("#ffffff44"),
+                (true, false, None) => Player::color(Some(Player::X)).with_alpha(0.2),
+                (false, true, None) => Player::color(Some(Player::O)).with_alpha(0.2),
+                (false, false, None) => parse_color!("#0000"),
+                (_, _, Some(player)) => Player::color(player).with_alpha(0.4),
+            };
+            if s.matching_mouse_position {
+                fill = fill.lerp(Color::WHITE, 0.2, HueDirection::Shorter);
+            }
+            renderer.draw_rect(draw::DrawRectArgs {
+                rect, style: draw::Style { stroke: Some((s.scale * 0.05, Color::WHITE)), fill: Some(fill) },
+            }, &camera);
+            if let Some(image) = value.image() {
+                renderer.draw_image(draw::DrawImageArgs { rect, image, alpha: 1.0 }, &camera);
+            }
+        }
+        match self.state {
+            PlayStateState::Play => {
+                renderer.draw_text_immediate(Screen::<Point>::new(20., 20.), draw::BuildTextArgs {
+                    text: &format!("turn: {:?}", self.turn), font_size: 100., color: Player::color(Some(self.turn)), center: (false, false)
+                }, ());
+            },
+            PlayStateState::ExpandPrompt(ref mut prompt) => {
+                prompt.popup.draw(renderer, window);
+            },
+            PlayStateState::End(ref mut end_state) => {
+                end_state.draw(renderer, camera, window);
+            }
+        }
+        self.home_button.draw(renderer, window);
+        self.save_button.draw(renderer, window);
+    }
+}
+
+#[derive(Clone, Educe)]
+#[educe(Default)]
+struct DrawSceneState {
+    #[educe(Default=crate::board::BOARD_SIZE)]
+    scale: f64,
+    pos: World<Point>,
+    layer: usize,
+    #[educe(Default=true)]
+    matching_mouse_position: bool,
+    #[educe(Default=true)]
+    in_domain_x: bool,
+    in_domain_o: bool,
+    filled: Option<Option<Player>>,
 }
 
 impl ExpandPrompt {

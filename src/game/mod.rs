@@ -1,13 +1,13 @@
 use educe::Educe;
 use macros::parse_color;
 
-use crate::{game::start_dialog::Outcome, input::{InputState, MouseInput}, save, space::{Camera, anchor::{AnchorContext, MiddleMiddle}}, ui, window::Window};
+use crate::{game::start_dialog::Outcome, input::{InputState, MouseInput}, render::Renderer, save, space::{Camera, anchor::{AnchorContext, MiddleMiddle}}, ui, window::Window};
 
 mod start_dialog;
 mod play;
 
 use start_dialog::StartDialog;
-pub use play::{Player, PlayState, PlayStateState};
+pub use play::{Player, PlayState};
 
 const STYLE:ui::Style = ui::Style {
     fill_color: parse_color!("#223344"),
@@ -41,6 +41,17 @@ impl GameState {
 
     fn restart(&mut self) {
         *self = GameState::default();
+    }
+
+    pub fn draw(&mut self, renderer:&mut Renderer, input_state:&InputState, window:&Window, camera:&Camera) {
+        match self {
+            GameState::Start(start_state) => {
+                start_state.dialog.draw(renderer, window);
+            },
+            GameState::Play(play_state) => {
+                play_state.draw(renderer, input_state, window, camera);
+            },
+        }
     }
 
     pub fn mouse_moved(&mut self, input_state:&mut InputState, window:&Window, camera:&Camera) {

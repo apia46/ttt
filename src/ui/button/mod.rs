@@ -1,6 +1,6 @@
 use vello::{kurbo::Rect, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted}, ui::{InteractState, layout::{Interact, Positioned}}};
+use crate::{input::{InputState, MouseInput}, render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted}, ui::{InteractState, Interact, Draw}};
 
 pub mod simple;
 
@@ -37,7 +37,7 @@ impl<T:Context> Button<T> {
     }
 }
 
-impl<T:Context> Positioned<T> for Button<T> {
+impl<T:Context> Draw<T> for Button<T> {
     fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>){
         renderer.draw_rect(draw::DrawRectArgs {
             rect: self.rect,

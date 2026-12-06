@@ -1,6 +1,6 @@
 use vello::{kurbo::{Point, Rect, Vec2}, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space, offset::OffsetContext}, ui::{self, label::{self, Label, NewLabelArgs}, layout::{Interact, Positioned}, switch::{NewSwitchArgs, Switch}}};
+use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space, offset::OffsetContext}, ui::{self, label::{self, Label, NewLabelArgs}, Interact, Draw, switch::{NewSwitchArgs, Switch}}};
 
 pub struct LabelledSwitch<T:Context> {
     inner: Switch<(T, OffsetContext)>,
@@ -73,7 +73,7 @@ impl<T:Context> LabelledSwitch<T> {
     }
 }
 
-impl<T:Context> Positioned<T> for LabelledSwitch<T> {
+impl<T:Context> Draw<T> for LabelledSwitch<T> {
     fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
         self.label_pre.draw(renderer, state);
         self.inner.draw(renderer, state!(self, state));
