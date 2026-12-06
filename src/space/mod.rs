@@ -36,7 +36,7 @@ pub trait Space : Copy + PartialEq {
     }
 }
 
-pub trait Context : Copy + PartialEq + std::fmt::Debug {
+pub trait Context : Copy + PartialEq + std::fmt::Debug + Default + 'static {
     type State<'a> : Copy;
     fn transform_from<'a>(state:Self::State<'a>) -> Affine;
     fn transform_to<'a>(state:Self::State<'a>) -> Affine {
@@ -56,8 +56,17 @@ impl<T:Space, U:Context> Contexted<T, U> {
     }
 
     /// escape hatch; be careful
-    pub fn as_inner(&mut self) -> &mut T {
+    pub fn as_mut(&mut self) -> &mut T {
         &mut self.inner
+    }
+
+    /// escape hatch; be careful
+    pub fn as_ref(&self) -> &T {
+        &self.inner
+    }
+
+    pub fn map<V:Space>(self, f:impl Fn(T)->V) -> Contexted<V, U> {
+        (f)(self.inner).wrapped()
     }
 
     pub const fn wrap(inner:T) -> Self {
@@ -79,7 +88,7 @@ impl<T:Space> Contexted<T, ScreenContext> {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct ScreenContext;
 
 pub type Screen<T> = Contexted<T, ScreenContext>;
@@ -93,6 +102,12 @@ impl<T:Context, U:Context> Context for (T, U) {
     type State<'a> = (T::State<'a>, U::State<'a>);
     fn transform_from<'a>(state:Self::State<'a>) -> Affine {
         T::transform_from(state.0) * U::transform_from(state.1)
+    }
+}
+
+impl<T:Space, U:Context, V:Context> Contexted<T, (U, V)> {
+    pub fn out(self, state:V::State<'_>) -> Contexted<T, U> {
+        Contexted::<T,V>::wrap(self.inner).to_screen(state).cast()
     }
 }
 

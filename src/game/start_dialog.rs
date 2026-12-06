@@ -1,20 +1,33 @@
 use educe::Educe;
 use vello::kurbo::{Line, Point, Size};
 
-use crate::{game::STYLE, input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space}, ui::{button::simple::{NewSimpleButtonArgs, SimpleButton}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}, switch::labelled::{LabelledSwitch, NewLabelledSwitchArgs}}};
+use crate::{game::STYLE, input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space}, ui::{button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::{Interact, ItemsHolder, Layout, Positioned, interact, item, make_layout}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}, switch::labelled::{LabelledSwitch, NewLabelledSwitchArgs}}};
 
 #[derive(Educe)]
 #[educe(Default)]
 pub struct StartDialog<T:Context> {
-    #[educe(Default=domain_switch())]
-    domain_switch:LabelledSwitch<T>,
-    #[educe(Default=board_size_switch())]
-    board_size_switch:LabelledSwitch<T>,
-    board_size:BoardSize<T>,
-    #[educe(Default=start_button())]
-    start_button:SimpleButton<'static, T>,
-    #[educe(Default=load_button())]
-    pub load_button:SimpleButton<'static, T>,
+    #[educe(Default=layout())]
+    layout: Layout<Items<T>, T>,
+    board_size: BoardSize<T>,
+}
+
+#[derive(Educe)]
+#[educe(Default)]
+struct Items<T:Context> {
+    #[educe(Default=domain_switch().into())]
+    domain_switch: item!(LabelledSwitch<T>),
+    #[educe(Default=board_size_switch().into())]
+    board_size_switch: item!(LabelledSwitch<T>),
+    #[educe(Default=start_button().into())]
+    start_button: item!(SimpleButton<'static, T>),
+    #[educe(Default=load_button().into())]
+    load_button: item!(SimpleButton<'static, T>),
+}
+
+impl<T:Context> ItemsHolder<T> for Items<T> {
+    fn interacts(&mut self) -> impl IntoIterator<Item=&mut dyn Interact<T>> {
+        [interact!(&mut self.domain_switch), interact!(&mut self.board_size_switch), interact!(&mut self.start_button), interact!(&mut self.load_button)]
+    }
 }
 
 #[derive(Educe)]
@@ -23,6 +36,17 @@ enum BoardSize<T:Context> {
     Dynamic,
     #[educe(Default)]
     Fixed(#[educe(Default=fixed_board_size_slider())] SimpleSlider<T>),
+}
+
+fn layout<T:Context>() -> Layout<Items<T>, T> {
+    let items = Items::default();
+    make_layout!(items:Items<T>, #vert(4.) {
+        domain_switch,
+        board_size_switch,
+        #horiz(16.) {
+            start_button, load_button,
+        },
+    })
 }
 
 fn domain_switch<T:Context>() -> LabelledSwitch<T> {
@@ -48,7 +72,7 @@ fn fixed_board_size_slider<T:Context>() -> SimpleSlider<T> {
 
 fn start_button<T:Context>() -> SimpleButton<'static, T> {
     SimpleButton::new(NewSimpleButtonArgs {
-        rect: Contexted::from_center_size(Point::new(0., 200.).wrapped(), Size::new(100., 50.).wrapped()),
+        rect: Contexted::from_center_size(Point::ZERO.wrapped(), Size::new(100., 50.).wrapped()),
         text: "Start", style: STYLE.into(), disabled: false
     })
 }
@@ -56,7 +80,7 @@ fn start_button<T:Context>() -> SimpleButton<'static, T> {
 #[must_use]
 fn load_button<T:Context>() -> SimpleButton<'static, T> {
     SimpleButton::new(NewSimpleButtonArgs {
-        rect: Contexted::from_center_size(Point::new(150., 200.).wrapped(), Size::new(150., 50.).wrapped()),
+        rect: Contexted::from_center_size(Point::ZERO.wrapped(), Size::new(150., 50.).wrapped()),
         text: "Load from file", style: STYLE.into(), disabled: false,
     })
 }
@@ -67,46 +91,40 @@ pub enum Outcome {
 
 impl<T:Context> StartDialog<T> {
     pub fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
-        self.board_size_switch.draw(renderer, state);
-        self.domain_switch.draw(renderer, state);
+        self.layout.draw(renderer, state);
         match self.board_size {
             BoardSize::Dynamic => {},
             BoardSize::Fixed(ref mut slider) => {
                 slider.draw(renderer, state);
             }
         }
-        self.start_button.draw(renderer, state);
-        self.load_button.draw(renderer, state);
     }
 
     pub fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) -> bool {
-        self.board_size_switch.mouse_moved(input_state, state);
-        self.domain_switch.mouse_moved(input_state, state);
+        self.layout.mouse_moved(input_state, state);
         match self.board_size {
             BoardSize::Dynamic => {},
             BoardSize::Fixed(ref mut slider) => {
                 slider.mouse_moved(input_state, state);
             }
         }
-        self.start_button.mouse_moved(input_state, state);
-        self.load_button.mouse_moved(input_state, state);
         true
     }
 
     pub fn mouse_input(&mut self, input:&mut MouseInput) -> Option<Outcome> {
-        if let Some(result) = self.board_size_switch.mouse_input(input) {
+        if let Some(result) = self.layout.board_size_switch.mouse_input(input) {
             self.board_size = if !result { BoardSize::Fixed(fixed_board_size_slider()) }
             else { BoardSize::Dynamic };
         }
-        self.domain_switch.mouse_input(input);
+        self.layout.domain_switch.mouse_input(input);
         match self.board_size {
             BoardSize::Dynamic => {},
             BoardSize::Fixed(ref mut slider) => {
                 slider.mouse_input(input);
             }
         }
-        if self.start_button.mouse_input(input) { Some(Outcome::New) }
-        else if self.load_button.mouse_input(input) { Some(Outcome::LoadFromFile) }
+        if self.layout.start_button.mouse_input(input) { Some(Outcome::New) }
+        else if self.layout.load_button.mouse_input(input) { Some(Outcome::LoadFromFile) }
         else { None }
     }
 
@@ -115,7 +133,7 @@ impl<T:Context> StartDialog<T> {
     }
 
     pub fn seperate_domains(&self) -> bool {
-        self.domain_switch.value()
+        self.layout.domain_switch.value()
     }
 }
 

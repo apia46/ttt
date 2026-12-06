@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use vello::kurbo::{Point, Size};
 
-use crate::{game::{Player, STYLE}, input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Camera, Space, World, anchor::{Anchor, AnchorContext, BottomMiddle}}, ui::button::simple::{NewSimpleButtonArgs, SimpleButton}, window::Window};
+use crate::{game::{Player, STYLE}, input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Camera, Space, World, anchor::{Anchor, AnchorContext, BottomMiddle}}, ui::{button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::{Interact, Positioned}}, window::Window};
 
 #[derive(Serialize, Deserialize)]
 pub struct EndState {
@@ -34,8 +34,8 @@ impl EndState {
         self.restart_button.draw(renderer, window);
     }
 
-    pub fn mouse_moved(&mut self, input_state:&InputState, window:&Window) -> bool {
-        self.restart_button.mouse_moved(input_state, window)
+    pub fn mouse_moved(&mut self, input_state:&InputState, window:&Window) {
+        self.restart_button.mouse_moved(input_state, window);
     }
 
     /// returns true if the game restarted

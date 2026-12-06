@@ -92,7 +92,7 @@ impl Position {
     /// scaled such that it is from 0 to 1
     #[must_use]
     pub fn from_vec2_visible(mut vec2: World<Vec2>, board:&LayerState) -> Option<Position> {
-        if vec2.as_inner().x < 0. || vec2.as_inner().x >= 1. || vec2.as_inner().y < 0. || vec2.as_inner().y >= 1. {
+        if vec2.as_ref().x < 0. || vec2.as_ref().x >= 1. || vec2.as_ref().y < 0. || vec2.as_ref().y >= 1. {
             return None;
         }
 
@@ -103,7 +103,7 @@ impl Position {
         let mut layer = board;
         loop {
             let Some(LayerContent { expanded: true, further }) = &layer.content else { break };
-            let dir = match (vec2.as_inner().x, vec2.as_inner().y) {
+            let dir = match (vec2.as_ref().x, vec2.as_ref().y) {
                 (..F13, ..F13) => Direction::TL,
                 (F13..F23, ..F13) => Direction::TM,
                 (F23.., ..F13) => Direction::TR,

@@ -1,8 +1,8 @@
 use std::range::RangeInclusive;
 
-use vello::{kurbo::{Line, Point}, peniko::Color};
+use vello::{kurbo::{Line, Point, Rect}, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, offset::OffsetContext}, ui::{self, label::{self, Label, NewLabelArgs}, slider::{NewSliderArgs, Slider}}};
+use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, offset::OffsetContext}, ui::{self, label::{self, Label, NewLabelArgs}, layout::Positioned, slider::{NewSliderArgs, Slider}}};
 
 pub struct SimpleSlider<T:Context> {
     inner: Slider<T>,
@@ -46,16 +46,9 @@ impl<T:Context> SimpleSlider<T> {
         }
     }
 
-    pub fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
-        self.inner.draw(renderer, state);
-        self.value_indicator.draw(renderer, (state, self.inner.knob_position().to_vec2().to_inner()));
-    }
-
-    /// returns whether or not this is hovered
-    pub fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) -> bool {
-        let hovered = self.inner.mouse_moved(input_state, state);
+    pub fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) {
+        self.inner.mouse_moved(input_state, state);
         self.value_indicator.text = self.inner.value.to_string();
-        hovered
     }
 
     pub fn mouse_input(&mut self, input:&mut MouseInput) {
@@ -64,6 +57,18 @@ impl<T:Context> SimpleSlider<T> {
 
     pub fn value(&self) -> usize {
         self.inner.value
+    }
+}
+
+impl<T:Context> Positioned<T> for SimpleSlider<T> {
+    fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
+        self.inner.draw(renderer, state);
+        self.value_indicator.draw(renderer, (state, self.inner.knob_position().to_vec2().to_inner()));
+    }
+
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Contexted<Rect, T> {
+        // TODO: think about this
+        self.inner.get_rect(renderer)
     }
 }
 

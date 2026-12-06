@@ -136,6 +136,14 @@ impl<T:Context> Contexted<Rect, T> {
         Rect::from_center_size(center.inner, size.inner).wrapped()
     }
 
+    pub fn from_origin_size(origin:Contexted<impl Space+Into<Point>, T>, size: Contexted<impl Space+Into<Size>, T>) -> Self {
+        Rect::from_origin_size(origin.inner, size.inner).wrapped()
+    }
+    
+    pub fn union(&self, other: Self) -> Self {
+        self.inner.union(other.inner).wrapped()
+    }
+
     pub fn center(&self) -> Contexted<Point, T> {
         self.inner.center().wrapped()
     }

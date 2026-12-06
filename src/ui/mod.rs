@@ -3,6 +3,8 @@ use winit::event::{ElementState, MouseButton};
 
 use crate::{input::MouseInput, render::{Renderer, draw::{self, TextLayout}}};
 
+pub mod layout;
+
 pub mod label;
 pub mod button;
 pub mod slider;
@@ -36,14 +38,12 @@ pub struct FourInteractState {
 }
 
 impl InteractState {
-    /// returns whether or not this is hovered
-    pub fn update_hover(&mut self, hovered:bool) -> bool {
+    pub fn update_hover(&mut self, hovered:bool) {
         *self = match (*self, hovered) {
             (InteractState::Unhovered, true) => InteractState::Hovered { pressed: false },
             (InteractState::Hovered { .. }, false) => InteractState::Unhovered,
-            _ => return hovered
+            _ => return
         };
-        hovered
     }
 
     /// returns whether or not this was triggered, if that matters
@@ -61,6 +61,10 @@ impl InteractState {
             }
         }
         false
+    }
+
+    pub fn hovered(&self) -> bool {
+        matches!(self, InteractState::Hovered { .. })
     }
 }
 

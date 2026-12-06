@@ -1,6 +1,6 @@
-use vello::{kurbo::Point, peniko::Color};
+use vello::{kurbo::{Point, Rect, Size}, peniko::Color};
 
-use crate::{render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted}, ui};
+use crate::{render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted, Space}, ui::{self, layout::Positioned}};
 
 #[derive(Debug)]
 pub struct Label<T:Context> {
@@ -37,7 +37,11 @@ impl<T:Context> Label<T> {
         Label { text, position, style, center, displayed: None }
     }
 
-    pub fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
+    pub fn width(&self) -> f64 {
+        self.displayed.as_ref().map_or_default(|(l, _)| l.width() as f64)
+    }
+
+    fn update_layout(&mut self, renderer:&mut Renderer) -> &mut TextLayout {
         match self.displayed {
             Some((ref mut layout, ref mut text)) => {
                 if *text != self.text {
@@ -46,19 +50,29 @@ impl<T:Context> Label<T> {
                         text: &self.text, font_size: self.style.font_size, color: self.style.text_color, center: self.center
                     });
                 }
-                renderer.draw_text(self.position, layout, state);
+                layout
             },
             None => {
-                let layout = renderer.draw_text_immediate(self.position, draw::BuildTextArgs {
+                let layout = renderer.build_text(draw::BuildTextArgs {
                     text: &self.text, font_size: self.style.font_size, color: self.style.text_color, center: self.center
-                }, state);
-                self.displayed = Some((layout, self.text.clone()));
+                });
+                &mut self.displayed.insert((layout, self.text.clone())).0
             }
         }
     }
+}
 
-    pub fn width(&self) -> f64 {
-        self.displayed.as_ref().map_or_default(|(l, _)| l.width() as f64)
+impl<T:Context> Positioned<T> for Label<T> {
+    fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
+        let position = self.position;
+        let layout = self.update_layout(renderer);
+        renderer.draw_text(position, layout, state);
+    }
+
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Contexted<Rect, T> {
+        let position = self.position;
+        let layout = self.update_layout(renderer);
+        Contexted::from_origin_size(position, Size::new(layout.width() as f64, layout.height() as f64).wrapped())
     }
 }
 

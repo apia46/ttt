@@ -4,18 +4,18 @@ use vello::kurbo::{Affine, Vec2};
 
 use crate::{space::{Context, Contexted, Screen}, util::ComponentWise, window::Window};
 
-pub trait AnchorPoint: Copy + PartialEq + std::fmt::Debug {
+pub trait AnchorPoint: Copy + PartialEq + std::fmt::Debug + Default + 'static {
     const POSITION:Screen<Vec2>;
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct AnchorContext<T:AnchorPoint>(PhantomData<T>);
 
 pub type Anchor<T, U> = Contexted<T, AnchorContext<U>>;
 
 macro_rules! anchor_point {
     ($name:ident, $position:expr) => {
-        #[derive(Clone, Copy, PartialEq, Debug)]
+        #[derive(Clone, Copy, PartialEq, Debug, Default)]
         pub struct $name;
         impl AnchorPoint for $name { const POSITION:Screen<Vec2> = Screen::wrap($position); }
     };

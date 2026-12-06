@@ -1,6 +1,6 @@
 use vello::{kurbo::{Rect, Vec2}, peniko::Color};
 
-use crate::{render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted, Space}};
+use crate::{render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted, Space}, ui::layout::Positioned};
 
 pub mod choice;
 
@@ -24,14 +24,20 @@ impl<T:Context> Popup<T> {
         let NewPopupArgs { rect, fill_color, border_color, text } = args;
         Popup { rect, fill_color, border_color, text }
     }
+}
 
-    pub fn draw(&self, renderer:&mut Renderer, state:T::State<'_>) {
+impl<T:Context> Positioned<T> for Popup<T> {
+    fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
         renderer.draw_rect(draw::DrawRectArgs {
             rect: self.rect, style: draw::Style { stroke: Some((4., self.border_color)), fill: Some(self.fill_color) }
         }, state);
         if let Some(layout) = &self.text {
             renderer.draw_text(self.rect.center() + Vec2::new(0., -20.).wrapped(), layout, state);
         }
+    }
+
+    fn get_rect(&mut self, _renderer:&mut Renderer) -> Contexted<Rect, T> {
+        self.rect
     }
 }
 

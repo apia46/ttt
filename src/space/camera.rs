@@ -39,7 +39,7 @@ struct HomingCameraState {
     target_scale: f64,
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct WorldContext;
 
 pub type World<T> = Contexted<T, WorldContext>;

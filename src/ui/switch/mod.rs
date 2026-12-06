@@ -1,10 +1,11 @@
-use vello::{kurbo::{Circle, Line, Point, Vec2}, peniko::Color};
+use vello::{kurbo::{Circle, Line, Point, Rect, Vec2}, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted, Space}, ui::FourInteractState};
+use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted, Space}, ui::{FourInteractState, layout::{Interact, Positioned}}};
 
 const LINE_RADIUS:f64 = 6.;
 const KNOB_RADIUS:f64 = 8.;
 const KNOB_STROKE:f64 = 2.;
+const LENGTH:f64 = 20.;
 
 pub mod labelled;
 
@@ -35,14 +36,25 @@ impl<T:Context> Switch<T> {
     }
 
     fn line(&self) -> Contexted<Line, T> {
-        Contexted::<Line, T>::new(self.position, self.position + Vec2::new(20., 0.).wrapped())
+        Contexted::<Line, T>::new(self.position, self.position + Vec2::new(LENGTH, 0.).wrapped())
     }
 
     fn knob_position(&self) -> Contexted<Point, T> {
         if self.value { self.line().end() } else { self.line().start() }
     }
 
-    pub fn draw(&self, renderer:&mut Renderer, state:T::State<'_>) {
+    /// returns Some if the value changed
+    pub fn mouse_input(&mut self, input:&mut MouseInput) -> Option<bool> {
+        if self.disabled { return None }
+        if self.interact_state.update_input(input) {
+            self.value = !self.value;
+            Some(self.value)
+        } else { None }
+    }
+}
+
+impl<T:Context> Positioned<T> for Switch<T> {
+    fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
         renderer.draw_line(draw::DrawLineArgs {
             line: self.line(), stroke: (LINE_RADIUS*2., self.back_color)
         }, state);
@@ -60,22 +72,19 @@ impl<T:Context> Switch<T> {
         }, state);
     }
 
-    /// returns whether or not this is hovered
-    pub fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) -> bool {
+    fn get_rect(&mut self, _renderer:&mut Renderer) -> Contexted<Rect, T> {
+        let offset = Vec2::new(LINE_RADIUS, LINE_RADIUS).wrapped();
+        Contexted::from_points(self.line().map(|f| f.p0) - offset, self.line().map(|f| f.p1) + offset)
+    }
+}
+
+impl<T:Context> Interact<T> for Switch<T> {
+    fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) {
         let mouse_position = input_state.mouse_position.convert(state);
         self.interact_state.update_hover(
             self.line().distance_squared(mouse_position) < LINE_RADIUS.powi(2)
             || self.knob_position().distance_squared(mouse_position) < KNOB_RADIUS.powi(2)
-        )
-    }
-
-    /// returns Some if the value changed
-    pub fn mouse_input(&mut self, input:&mut MouseInput) -> Option<bool> {
-        if self.disabled { return None }
-        if self.interact_state.update_input(input) {
-            self.value = !self.value;
-            Some(self.value)
-        } else { None }
+        );
     }
 }
 

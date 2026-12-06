@@ -1,6 +1,6 @@
-use vello::{kurbo::{Point, Vec2}, peniko::Color};
+use vello::{kurbo::{Point, Rect, Vec2}, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space, offset::OffsetContext}, ui::{self, label::{self, Label, NewLabelArgs}, switch::{NewSwitchArgs, Switch}}};
+use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space, offset::OffsetContext}, ui::{self, label::{self, Label, NewLabelArgs}, layout::{Interact, Positioned}, switch::{NewSwitchArgs, Switch}}};
 
 pub struct LabelledSwitch<T:Context> {
     inner: Switch<(T, OffsetContext)>,
@@ -60,16 +60,6 @@ impl<T:Context> LabelledSwitch<T> {
         }
     }
 
-    pub fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
-        self.label_pre.draw(renderer, state);
-        self.inner.draw(renderer, state!(self, state));
-        self.label_post.draw(renderer, state!(self, state));
-    }
-
-    pub fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) -> bool {
-        self.inner.mouse_moved(input_state, state!(self, state))
-    }
-
     pub fn mouse_input(&mut self, input:&mut MouseInput) -> Option<bool> {
         let result = self.inner.mouse_input(input);
         if let Some(value) = result {
@@ -80,6 +70,27 @@ impl<T:Context> LabelledSwitch<T> {
 
     pub fn value(&self) -> bool {
         self.inner.value
+    }
+}
+
+impl<T:Context> Positioned<T> for LabelledSwitch<T> {
+    fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
+        self.label_pre.draw(renderer, state);
+        self.inner.draw(renderer, state!(self, state));
+        self.label_post.draw(renderer, state!(self, state));
+    }
+
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Contexted<Rect, T> {
+        let a = self.label_pre.get_rect(renderer);
+        let b = self.inner.get_rect(renderer).out( Vec2::new(self.label_pre.width() + 20., 0.));
+        let c = self.label_post.get_rect(renderer).out(Vec2::new(self.label_pre.width() + 20., 0.));
+        a.union(b).union(c)
+    }
+}
+
+impl<T:Context> Interact<T> for LabelledSwitch<T> {
+    fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) {
+        self.inner.mouse_moved(input_state, state!(self, state));
     }
 }
 

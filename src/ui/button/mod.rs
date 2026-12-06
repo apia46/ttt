@@ -1,6 +1,6 @@
 use vello::{kurbo::Rect, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted}, ui::InteractState};
+use crate::{input::{InputState, MouseInput}, render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted}, ui::{InteractState, layout::{Interact, Positioned}}};
 
 pub mod simple;
 
@@ -27,7 +27,18 @@ impl<T:Context> Button<T> {
         Button { rect, fill_color, border_color, text, disabled, interact_state: InteractState::Unhovered }
     }
 
-    pub fn draw(&self, renderer:&mut Renderer, state:T::State<'_>) {
+    /// returns whether or not the button was triggered
+    pub fn mouse_input(&mut self, input:&mut MouseInput) -> bool {
+        if !self.disabled { self.interact_state.update_input(input) } else { false }
+    }
+
+    pub fn hovered(&self) -> bool {
+        self.interact_state.hovered()
+    }
+}
+
+impl<T:Context> Positioned<T> for Button<T> {
+    fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>){
         renderer.draw_rect(draw::DrawRectArgs {
             rect: self.rect,
             style: draw::Style { stroke: Some((4., self.border_color)), fill: Some(self.fill_color) }
@@ -37,14 +48,14 @@ impl<T:Context> Button<T> {
         }
     }
 
-    /// returns whether or not this is hovered
-    pub fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) -> bool {
-        self.interact_state.update_hover(self.rect.contains(input_state.mouse_position.convert(state)))
+    fn get_rect(&mut self, _renderer:&mut Renderer) -> Contexted<Rect, T> {
+        self.rect
     }
+}
 
-    /// returns whether or not the button was triggered
-    pub fn mouse_input(&mut self, input:&mut MouseInput) -> bool {
-        if !self.disabled { self.interact_state.update_input(input) } else { false }
+impl<T:Context> Interact<T> for Button<T> {
+    fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) {
+        self.interact_state.update_hover(self.rect.contains(input_state.mouse_position.convert(state)));
     }
 }
 

@@ -2,7 +2,7 @@ use vello::kurbo::{Affine, Vec2};
 
 use crate::space::{Context, Contexted};
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct OffsetContext;
 
 impl Context for OffsetContext {

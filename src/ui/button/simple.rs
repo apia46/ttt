@@ -1,6 +1,6 @@
 use vello::{kurbo::Rect, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted}, ui::{self, Populate, button::{Button, NewButtonArgs}}};
+use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted}, ui::{self, Populate, button::{Button, NewButtonArgs}, layout::{Interact, Positioned}}};
 
 /// a simple button that makes its text the first time its rendered
 pub struct SimpleButton<'a, T:Context> {
@@ -43,21 +43,28 @@ impl<'a, T:Context> SimpleButton<'a, T> {
         }
     }
 
-    pub fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
+    pub fn mouse_input(&mut self, input:&mut MouseInput) -> bool {
+        self.inner.mouse_input(input)
+    }
+}
+
+impl<T:Context> Positioned<T> for SimpleButton<'_, T> {
+    fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
         self.inner.text.populate(renderer, draw::BuildTextArgs {
             text: self.text, font_size: self.style.font_size, color: self.style.text_color, center: (true, true)
         });
         self.inner.draw(renderer, state);
     }
 
-    pub fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) -> bool {
-        let hovered = self.inner.mouse_moved(input_state, state);
-        self.inner.fill_color = if hovered { self.style.hover_fill_color } else { self.style.fill_color };
-        hovered
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Contexted<Rect, T> {
+        self.inner.get_rect(renderer)
     }
+}
 
-    pub fn mouse_input(&mut self, input:&mut MouseInput) -> bool {
-        self.inner.mouse_input(input)
+impl<T:Context> Interact<T> for SimpleButton<'_, T> {
+    fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) {
+        self.inner.mouse_moved(input_state, state);
+        self.inner.fill_color = if self.inner.hovered() { self.style.hover_fill_color } else { self.style.fill_color };
     }
 }
 

@@ -101,8 +101,7 @@ impl LayerState {
             content.expanded = true;
             content
         } else {
-            self.content = Some(LayerContent { expanded: true, further: Default::default() });
-            self.content.as_mut().unwrap()
+            self.content.insert(LayerContent { expanded: true, further: Default::default() })
         }
     }
 
@@ -124,8 +123,7 @@ impl LayerState {
         if let Some(ref mut content) = self.content {
             content
         } else {
-            self.content = Some(LayerContent { expanded: false, further: Default::default() });
-            self.content.as_mut().unwrap()
+            self.content.insert(LayerContent { expanded: false, further: Default::default() })
         }
     }
 

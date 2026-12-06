@@ -64,30 +64,30 @@ pub struct DrawImageArgs<T:Context> {
 }
 
 impl Renderer {
-    pub fn draw_rect<T:Context>(&mut self, mut args:DrawRectArgs<T>, state:T::State<'_>) {
+    pub fn draw_rect<T:Context>(&mut self, args:DrawRectArgs<T>, state:T::State<'_>) {
         if let Some(color) = args.style.fill {
-            self.scene.fill(KurboFill::NonZero, T::transform_from(state), color, None, args.rect.as_inner());
+            self.scene.fill(KurboFill::NonZero, T::transform_from(state), color, None, args.rect.as_ref());
         }
         if let Some((width, color)) = args.style.stroke {
-            self.scene.stroke(&KurboStroke::new(width), T::transform_from(state), color, None, args.rect.as_inner());
+            self.scene.stroke(&KurboStroke::new(width), T::transform_from(state), color, None, args.rect.as_ref());
         }
     }
 
     #[allow(unused)]
-    pub fn draw_line<T:Context>(&mut self, mut args:DrawLineArgs<T>, state:T::State<'_>) {
+    pub fn draw_line<T:Context>(&mut self, args:DrawLineArgs<T>, state:T::State<'_>) {
         let (width, color) = args.stroke;
         self.scene.stroke(
             &KurboStroke::new(width), T::transform_from(state), color, None,
-            args.line.as_inner()
+            args.line.as_ref()
         );
     }
 
-    pub fn draw_circle<T:Context>(&mut self, mut args:DrawCircleArgs<T>, state:T::State<'_>) {
+    pub fn draw_circle<T:Context>(&mut self, args:DrawCircleArgs<T>, state:T::State<'_>) {
         if let Some(color) = args.style.fill {
-            self.scene.fill(KurboFill::NonZero, T::transform_from(state), color, None, args.circle.as_inner());
+            self.scene.fill(KurboFill::NonZero, T::transform_from(state), color, None, args.circle.as_ref());
         }
         if let Some((width, color)) = args.style.stroke {
-            self.scene.stroke(&KurboStroke::new(width), T::transform_from(state), color, None, args.circle.as_inner());
+            self.scene.stroke(&KurboStroke::new(width), T::transform_from(state), color, None, args.circle.as_ref());
         }
     }
 
