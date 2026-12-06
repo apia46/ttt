@@ -19,12 +19,10 @@ pub(crate) use item;
 
 macro_rules! layout_container {
     ($flow:expr, $itemsty:ident, $gen:ident, $spacing:expr, $($contents:tt)*) => {
-        crate::ui::layout::Container {
-            flow: $flow,
-            spacing: $spacing,
-            contents: { let mut v = vec![]; crate::ui::layout::layout_recurse!($itemsty, $gen, v, $($contents)*); v },
-            rect: None,
-        }
+        crate::ui::layout::Container::new(
+            $flow, $spacing,
+            { let mut v = vec![]; crate::ui::layout::layout_recurse!($itemsty, $gen, v, $($contents)*); v },
+        )
     };
 }
 pub(crate) use layout_container;
@@ -52,16 +50,16 @@ pub(crate) use layout_recurse;
 
 macro_rules! make_layout {
     ($items:ident : $itemsty:ident<$gen:ident>, #vert($spacing:expr) { $($contents:tt)* }) => {
-        crate::ui::layout::Layout {
-            items: $items,
-            inner: crate::ui::layout::layout_container!(crate::ui::layout::FlowDirection::Vertical, $itemsty, $gen, $spacing, $($contents)*),
-        }
+        crate::ui::layout::Layout::new(
+            $items,
+            crate::ui::layout::layout_container!(crate::ui::layout::FlowDirection::Vertical, $itemsty, $gen, $spacing, $($contents)*),
+        )
     };
     ($items:ident : $itemsty:ident<$gen:ident>, #horiz($spacing:expr) { $($contents:tt)* }) => {
-        crate::ui::layout::Layout {
-            items: $items,
-            inner: crate::ui::layout::layout_container!(crate::ui::layout::FlowDirection::Horizontal, $itemsty, $gen, $spacing, $($contents)*),
-        }
+        crate::ui::layout::Layout::new(
+            $items,
+            crate::ui::layout::layout_container!(crate::ui::layout::FlowDirection::Horizontal, $itemsty, $gen, $spacing, $($contents)*),
+        )
     };
 }
 pub(crate) use make_layout;
@@ -74,8 +72,14 @@ macro_rules! interact {
 pub(crate) use interact;
 
 pub struct Layout<T:ItemsHolder<U>, U:Context> {
-    pub items: T,
-    pub inner: Container<T, U>,
+    items: T,
+    inner: Container<T, U>,
+}
+
+impl<T:ItemsHolder<U>, U:Context> Layout<T, U> {
+    pub fn new(items:T, inner: Container<T, U>) -> Self {
+        Layout { items, inner }
+    }
 }
 
 pub enum LayoutPart<T:ItemsHolder<U>, U:Context> {
@@ -87,10 +91,18 @@ pub enum LayoutPart<T:ItemsHolder<U>, U:Context> {
 pub enum FlowDirection { Vertical, Horizontal }
 
 pub struct Container<T:ItemsHolder<U>, U:Context> {
-    pub flow: FlowDirection,
-    pub spacing: f64,
-    pub contents: Vec<LayoutPart<T, U>>,
-    pub rect: Option<Contexted<Rect, U>>,
+    flow: FlowDirection,
+    spacing: f64,
+    contents: Vec<LayoutPart<T, U>>,
+    rect: Option<Contexted<Rect, U>>,
+}
+
+impl<T:ItemsHolder<U>, U:Context> Container<T, U> {
+    pub fn new(flow:FlowDirection, spacing:f64, contents:Vec<LayoutPart<T, U>>) -> Self {
+        Container {
+            flow, spacing, contents, rect: None
+        }
+    }
 }
 
 impl<T:ItemsHolder<U>, U:Context> LayoutPart<T, U> {
