@@ -35,7 +35,7 @@ impl<T:Context> ItemsHolder<T> for Items<T> {
 
 fn layout<T:Context>() -> Layout<Items<T>, T> {
     let items = Items::default();
-    make_layout!(items:Items<T>, #vert(4.) {
+    make_layout!(items:Items<T>, Point::new(50., 50.).wrapped(), #vert(4.) {
         domain_switch,
         board_size_switch,
         fixed_board_size,

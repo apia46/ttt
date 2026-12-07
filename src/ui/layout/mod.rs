@@ -1,7 +1,7 @@
 use std::ops::{Deref, DerefMut};
 use either::Either::{self, Left, Right};
 use macros::parse_color;
-use vello::kurbo::{Rect, Vec2};
+use vello::kurbo::{Point, Rect, Size, Vec2};
 
 use crate::{input::InputState, render::{Renderer, draw}, space::{Context, Contexted, Space}, ui::{Draw, Interact, layout::items::Positionable} };
 
@@ -20,16 +20,6 @@ macro_rules! item {
     };
 }
 pub(crate) use item;
-
-macro_rules! layout_container {
-    ($flow:expr, $itemsty:ident, $gen:ident, $spacing:expr, $($contents:tt)*) => {
-        crate::ui::layout::Container::new(
-            $flow, $spacing,
-            { let mut v = vec![]; crate::ui::layout::layout_recurse!($itemsty, $gen, v, $($contents)*); v },
-        )
-    };
-}
-pub(crate) use layout_container;
 
 macro_rules! layout_recurse {
     ($itemsty:ident, $gen:ident, $v:ident,) => {};
@@ -56,17 +46,28 @@ macro_rules! layout_recurse {
 }
 pub(crate) use layout_recurse;
 
-macro_rules! make_layout {
-    ($items:ident : $itemsty:ident<$gen:ident>, #vert($spacing:expr) { $($contents:tt)* }) => {
-        crate::ui::layout::Layout::new(
-            $items,
-            crate::ui::layout::layout_container!(crate::ui::layout::FlowDirection::Vertical, $itemsty, $gen, $spacing, $($contents)*),
+macro_rules! layout_container {
+    ($flow:expr, $itemsty:ident, $gen:ident, $spacing:expr, $($contents:tt)*) => {
+        crate::ui::layout::Container::new(
+            $flow, $spacing,
+            { let mut v = vec![]; crate::ui::layout::layout_recurse!($itemsty, $gen, v, $($contents)*); v },
         )
     };
-    ($items:ident : $itemsty:ident<$gen:ident>, #horiz($spacing:expr) { $($contents:tt)* }) => {
+    ($itemsty:ident, $gen:ident, #vert($spacing:expr) { $($contents:tt)* }) => {
+        crate::ui::layout::layout_container!(crate::ui::layout::FlowDirection::Vertical, $itemsty, $gen, $spacing, $($contents)*)
+    };
+    ($itemsty:ident, $gen:ident, #horiz($spacing:expr) { $($contents:tt)* }) => {
+        crate::ui::layout::layout_container!(crate::ui::layout::FlowDirection::Horizontal, $itemsty, $gen, $spacing, $($contents)*)
+    };
+}
+pub(crate) use layout_container;
+
+macro_rules! make_layout {
+    ($items:ident : $itemsty:ident<$gen:ident>, $position:expr, $($container:tt)*) => {
         crate::ui::layout::Layout::new(
             $items,
-            crate::ui::layout::layout_container!(crate::ui::layout::FlowDirection::Horizontal, $itemsty, $gen, $spacing, $($contents)*),
+            $position,
+            crate::ui::layout::layout_container!($itemsty, $gen, $($container)*),
         )
     };
 }
@@ -81,12 +82,13 @@ pub(crate) use interact;
 
 pub struct Layout<T:ItemsHolder<U>, U:Context> {
     items: T,
+    position: Contexted<Point, U>,
     inner: Container<T, U>,
 }
 
 impl<T:ItemsHolder<U>, U:Context> Layout<T, U> {
-    pub fn new(items:T, inner: Container<T, U>) -> Self {
-        Layout { items, inner }
+    pub fn new(items:T, position:Contexted<Point, U>, inner:Container<T, U>) -> Self {
+        Layout { items, position, inner }
     }
 }
 
@@ -147,7 +149,7 @@ impl<T:ItemsHolder<U>, U:Context> LayoutPart<T, U> {
 
 impl<T:ItemsHolder<U>, U:Context> Container<T, U> {
     fn update_positioning(&mut self, items:&mut T, renderer:&mut Renderer, mut offset:Vec2) -> Option<Contexted<Rect, U>> {
-        let mut rect = Rect::ZERO.wrapped();
+        let mut rect = Rect::from_origin_size(offset.to_point(), Size::ZERO).wrapped();
         for part in &mut self.contents {
             let part_shape = part.update_positioning(items, renderer, offset);
             let spacing = match part_shape {
@@ -196,12 +198,12 @@ impl<T:ItemsHolder<U>, U:Context> DerefMut for Layout<T, U> {
 
 impl<T:ItemsHolder<U>+Default, U:Context> Draw<U> for Layout<T, U> {
     fn draw(&mut self, renderer:&mut Renderer, state:U::State<'_>) {
-        self.inner.update_positioning(&mut self.items, renderer, Vec2::ZERO);
+        self.inner.update_positioning(&mut self.items, renderer, self.position.to_inner().to_vec2());
         self.inner.draw(&mut self.items, renderer, state);
     }
 
     fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, U>> {
-        self.inner.update_positioning(&mut self.items, renderer, Vec2::ZERO)
+        self.inner.update_positioning(&mut self.items, renderer, self.position.to_inner().to_vec2())
     }
 }
 
