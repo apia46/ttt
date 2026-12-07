@@ -56,7 +56,7 @@ impl<T:Context> Draw<T> for SimpleButton<'_, T> {
         self.inner.draw(renderer, state);
     }
 
-    fn get_rect(&mut self, renderer:&mut Renderer) -> Contexted<Rect, T> {
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, T>> {
         self.inner.get_rect(renderer)
     }
 }

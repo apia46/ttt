@@ -48,8 +48,8 @@ impl<T:Context> Draw<T> for Button<T> {
         }
     }
 
-    fn get_rect(&mut self, _renderer:&mut Renderer) -> Contexted<Rect, T> {
-        self.rect
+    fn get_rect(&mut self, _renderer:&mut Renderer) -> Option<Contexted<Rect, T>> {
+        Some(self.rect)
     }
 }
 

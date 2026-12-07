@@ -103,7 +103,7 @@ impl<T:Context> Draw<T> for ChoicePopup<'_, T> {
         self.no_button.draw(renderer, state);
     }
 
-    fn get_rect(&mut self, renderer:&mut Renderer) -> Contexted<Rect, T> {
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, T>> {
         self.inner.get_rect(renderer)
     }
 }

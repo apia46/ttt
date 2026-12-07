@@ -1,7 +1,7 @@
 use educe::Educe;
 use macros::parse_color;
 
-use crate::{game::start_dialog::Outcome, input::{InputState, MouseInput}, render::Renderer, save, space::{Camera, anchor::{AnchorContext, MiddleMiddle}}, ui, window::Window};
+use crate::{game::start_dialog::Outcome, input::{InputState, MouseInput}, render::Renderer, save, space::{Camera, anchor::{AnchorContext, MiddleMiddle}}, ui::{self, Draw, Interact}, window::Window};
 
 mod start_dialog;
 mod play;
@@ -25,13 +25,8 @@ const STYLE:ui::Style = ui::Style {
 #[derive(Educe)]
 #[educe(Default)]
 pub enum GameState {
-    #[educe(Default)] Start(StartState),
+    #[educe(Default)] Start(StartDialog<AnchorContext<MiddleMiddle>>),
     Play(PlayState),
-}
-
-#[derive(Default)]
-pub struct StartState {
-    pub dialog: StartDialog<AnchorContext<MiddleMiddle>>,
 }
 
 impl GameState {
@@ -46,7 +41,7 @@ impl GameState {
     pub fn draw(&mut self, renderer:&mut Renderer, input_state:&InputState, window:&Window, camera:&Camera) {
         match self {
             GameState::Start(start_state) => {
-                start_state.dialog.draw(renderer, window);
+                start_state.draw(renderer, window);
             },
             GameState::Play(play_state) => {
                 play_state.draw(renderer, input_state, window, camera);
@@ -57,7 +52,7 @@ impl GameState {
     pub fn mouse_moved(&mut self, input_state:&mut InputState, window:&Window, camera:&Camera) {
         match self {
             GameState::Start(start_state) => {
-                start_state.dialog.mouse_moved(input_state, window);
+                start_state.mouse_moved(input_state, window);
             },
             GameState::Play(play_state) => {
                 play_state.mouse_moved(input_state, window, camera);
@@ -68,10 +63,10 @@ impl GameState {
     pub fn mouse_input(&mut self, input_state:&InputState, input:&mut MouseInput, window:&Window, camera:&mut Camera) {
         match self {
             GameState::Start(start_state) => {
-                match start_state.dialog.mouse_input(input) {
+                match start_state.mouse_input(input) {
                     Some(Outcome::New) => {
-                        let fixed_size = start_state.dialog.fixed_size();
-                        let seperate_domains = start_state.dialog.seperate_domains();
+                        let fixed_size = start_state.fixed_size();
+                        let seperate_domains = start_state.seperate_domains();
                         self.start_game(fixed_size, seperate_domains);
                     },
                     Some(Outcome::LoadFromFile) => {

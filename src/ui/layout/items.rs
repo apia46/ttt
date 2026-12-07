@@ -4,6 +4,8 @@ use vello::kurbo::{Rect, Vec2};
 
 use crate::{input::InputState, render::Renderer, space::{Context, Contexted, offset::OffsetContext}, ui::{Draw, Interact}};
 
+/// a thing that manages the offset of a thing
+/// not really sure what to call this
 pub struct Item<T:Draw<(U, OffsetContext)>, U:Context> {
     position: Vec2,
     inner: T,
@@ -15,7 +17,7 @@ pub trait ItemsHolder<T:Context> {
 }
 
 pub trait Positionable<T:Context> : Draw<T> {
-    fn set_origin(&mut self, to:Vec2, renderer:&mut Renderer) -> Contexted<Rect, T>;
+    fn set_origin(&mut self, to:Vec2, renderer:&mut Renderer) -> Option<Contexted<Rect, T>>;
 }
 
 impl<T:Draw<(U, OffsetContext)>, U:Context> Draw<U> for Item<T, U> {
@@ -23,8 +25,8 @@ impl<T:Draw<(U, OffsetContext)>, U:Context> Draw<U> for Item<T, U> {
         self.inner.draw(renderer, (state, self.position));
     }
 
-    fn get_rect(&mut self, renderer:&mut Renderer) -> Contexted<Rect, U> {
-        self.inner.get_rect(renderer).out(self.position)
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, U>> {
+        self.inner.get_rect(renderer).map(|r| r.out(self.position))
     }
 }
 
@@ -54,11 +56,19 @@ impl<'a, T:Draw<(U, OffsetContext)>, U:Context> DerefMut for Item<T, U> {
 }
 
 impl<T:Draw<(U, OffsetContext)>, U:Context> Positionable<U> for Item<T, U> {
-    fn set_origin(&mut self, to:Vec2, renderer:&mut Renderer) -> Contexted<Rect, U> {
+    fn set_origin(&mut self, to:Vec2, renderer:&mut Renderer) -> Option<Contexted<Rect, U>> {
         let rect = self.inner.get_rect(renderer);
-        let offset = rect.as_ref().origin().to_vec2();
-        self.position = to - offset;
-        rect.out(self.position)
+            if let Some(rect) = rect {
+            let offset = rect.as_ref().origin().to_vec2();
+            self.position = to - offset;
+            Some(rect.out(self.position))
+        } else { None }
+    }
+}
+
+impl<T:Draw<(U, OffsetContext)> + Default, U:Context> Default for Item<T, U> {
+    fn default() -> Self {
+        T::default().into()
     }
 }
 

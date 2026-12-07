@@ -25,4 +25,5 @@ postcard = { version = "1.2.0", features = ["use-std"], default-features = false
 anyhow = "1.0.105"
 dirs-next = "2.0.0"
 directories = "6.0.0"
+either = "1.19.0"
 

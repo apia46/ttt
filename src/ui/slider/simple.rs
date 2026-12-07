@@ -2,7 +2,7 @@ use std::range::RangeInclusive;
 
 use vello::{kurbo::{Line, Point, Rect}, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, offset::OffsetContext}, ui::{self, label::{self, Label, NewLabelArgs}, Draw, slider::{NewSliderArgs, Slider}}};
+use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, offset::OffsetContext}, ui::{self, Draw, Union, label::{self, Label, NewLabelArgs}, slider::{NewSliderArgs, Slider}}};
 
 pub struct SimpleSlider<T:Context> {
     inner: Slider<T>,
@@ -66,9 +66,10 @@ impl<T:Context> Draw<T> for SimpleSlider<T> {
         self.value_indicator.draw(renderer, (state, self.inner.knob_position().to_vec2().to_inner()));
     }
 
-    fn get_rect(&mut self, renderer:&mut Renderer) -> Contexted<Rect, T> {
-        // TODO: think about this
-        self.inner.get_rect(renderer)
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, T>> {
+        let a = self.value_indicator.get_rect(renderer).map(|r| r.out(self.inner.knob_position().to_vec2().to_inner()));
+        let b = self.inner.get_rect(renderer);
+        a.union(b)
     }
 }
 

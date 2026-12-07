@@ -1,4 +1,5 @@
 use std::ops::{Deref, DerefMut};
+use either::Either::{self, Left, Right};
 use macros::parse_color;
 use vello::kurbo::{Rect, Vec2};
 
@@ -39,6 +40,10 @@ macro_rules! layout_recurse {
         $v.push(crate::ui::layout::LayoutPart::Container(
             crate::ui::layout::layout_container!(crate::ui::layout::FlowDirection::Horizontal, $itemsty, $gen, $spacing, $($contents)*))
         );
+        crate::ui::layout::layout_recurse!($itemsty, $gen, $v, $($tail)*)
+    };
+    ($itemsty:ident, $gen:ident, $v:ident, #space($spacing:expr), $($tail:tt)*) => {
+        $v.push(crate::ui::layout::LayoutPart::Space($spacing));
         crate::ui::layout::layout_recurse!($itemsty, $gen, $v, $($tail)*)
     };
     ($itemsty:ident, $gen:ident, $v:ident, $($name:ident).*, $($tail:tt)*) => {
@@ -85,6 +90,7 @@ impl<T:ItemsHolder<U>, U:Context> Layout<T, U> {
 pub enum LayoutPart<T:ItemsHolder<U>, U:Context> {
     Item(fn(&mut T) -> &mut dyn Positionable<U>), // we cant make use of recursive offsetcontexts because, like, everything at a different layer would need to have a different offsetcontext here
     Container(Container<T, U>),
+    Space(f64),
 }
 
 #[allow(unused)]
@@ -106,12 +112,13 @@ impl<T:ItemsHolder<U>, U:Context> Container<T, U> {
 }
 
 impl<T:ItemsHolder<U>, U:Context> LayoutPart<T, U> {
-    fn update_positioning(&mut self, items:&mut T, renderer:&mut Renderer, offset:Vec2) -> Contexted<Rect, U> {
+    fn update_positioning(&mut self, items:&mut T, renderer:&mut Renderer, offset:Vec2) -> Either<Option<Contexted<Rect, U>>, f64> {
         match self {
             LayoutPart::Item(reference) => {
-                (reference)(items).set_origin(offset, renderer)
+                Left((reference)(items).set_origin(offset, renderer))
             },
-            LayoutPart::Container(container) => container.update_positioning(items, renderer, offset),
+            LayoutPart::Container(container) => Left(container.update_positioning(items, renderer, offset)),
+            LayoutPart::Space(space) => Right(*space),
         }
     }
 
@@ -120,30 +127,44 @@ impl<T:ItemsHolder<U>, U:Context> LayoutPart<T, U> {
             LayoutPart::Item(reference) => {
                 let item = (reference)(items);
                 item.draw(renderer, state);
-                let rect = item.get_rect(renderer);
-                renderer.draw_rect(draw::DrawRectArgs {
-                    rect,
-                    style: draw::Style { stroke: None, fill: Some(parse_color!("#ff000044")) }
-                }, state);
+                
+                if let Some(rect) = item.get_rect(renderer) {
+                    renderer.draw_rect(draw::DrawRectArgs {
+                        rect,
+                        style: draw::Style { stroke: None, fill: Some(parse_color!("#ff000044")) }
+                    }, state);
+                }
+                
             },
             LayoutPart::Container(container) => container.draw(items, renderer, state),
+            LayoutPart::Space(_) => {},
         }
     }
 }
 
 impl<T:ItemsHolder<U>, U:Context> Container<T, U> {
-    fn update_positioning(&mut self, items:&mut T, renderer:&mut Renderer, mut offset:Vec2) -> Contexted<Rect, U> {
+    fn update_positioning(&mut self, items:&mut T, renderer:&mut Renderer, mut offset:Vec2) -> Option<Contexted<Rect, U>> {
         let mut rect = Rect::ZERO.wrapped();
         for part in &mut self.contents {
-            let part_rect = part.update_positioning(items, renderer, offset);
+            let part_shape = part.update_positioning(items, renderer, offset);
+            let spacing = match part_shape {
+                Left(Some(part_rect)) => {
+                    rect = rect.union(part_rect);
+                    match self.flow {
+                        FlowDirection::Vertical => part_rect.as_ref().height(),
+                        FlowDirection::Horizontal => part_rect.as_ref().width()
+                    }
+                },
+                Left(None) => 0.,
+                Right(space) => space,
+            };
             match self.flow {
-                FlowDirection::Vertical => offset.y += part_rect.as_ref().height() + self.spacing,
-                FlowDirection::Horizontal => offset.x += part_rect.as_ref().width() + self.spacing,
+                FlowDirection::Vertical => offset.y += spacing + self.spacing,
+                FlowDirection::Horizontal => offset.x += spacing + self.spacing,
             }
-            rect = rect.union(part_rect);
         }
         self.rect = Some(rect);
-        rect
+        Some(rect)
     }
 
     fn draw(&mut self, items:&mut T, renderer:&mut Renderer, state:U::State<'_>) {
@@ -176,7 +197,7 @@ impl<T:ItemsHolder<U>+Default, U:Context> Draw<U> for Layout<T, U> {
         self.inner.draw(&mut self.items, renderer, state);
     }
 
-    fn get_rect(&mut self, renderer:&mut Renderer) -> Contexted<Rect, U> {
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, U>> {
         self.inner.update_positioning(&mut self.items, renderer, Vec2::ZERO)
     }
 }

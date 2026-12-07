@@ -1,3 +1,5 @@
+use std::ops::{Deref, DerefMut};
+
 use educe::Educe;
 use vello::kurbo::{Line, Point, Size};
 
@@ -8,7 +10,6 @@ use crate::{game::STYLE, input::{InputState, MouseInput}, render::Renderer, spac
 pub struct StartDialog<T:Context> {
     #[educe(Default=layout())]
     layout: Layout<Items<T>, T>,
-    board_size: BoardSize<T>,
 }
 
 #[derive(Educe)]
@@ -18,6 +19,7 @@ struct Items<T:Context> {
     domain_switch: item!(LabelledSwitch<T>),
     #[educe(Default=board_size_switch().into())]
     board_size_switch: item!(LabelledSwitch<T>),
+    board_size: item!(BoardSize<T>),
     #[educe(Default=start_button().into())]
     start_button: item!(SimpleButton<'static, T>),
     #[educe(Default=load_button().into())]
@@ -26,7 +28,7 @@ struct Items<T:Context> {
 
 impl<T:Context> ItemsHolder<T> for Items<T> {
     fn interacts(&mut self) -> impl IntoIterator<Item=&mut dyn Interact<T>> {
-        [interact!(&mut self.domain_switch), interact!(&mut self.board_size_switch), interact!(&mut self.start_button), interact!(&mut self.load_button)]
+        [interact!(&mut self.domain_switch), interact!(&mut self.board_size_switch), interact!(&mut self.start_button), interact!(&mut self.load_button), interact!(&mut self.board_size)]
     }
 }
 
@@ -38,11 +40,43 @@ enum BoardSize<T:Context> {
     Fixed(#[educe(Default=fixed_board_size_slider())] SimpleSlider<T>),
 }
 
+impl<T:Context> Draw<T> for BoardSize<T> {
+    fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
+        match self {
+            BoardSize::Dynamic => {},
+            BoardSize::Fixed(slider) => {
+                slider.draw(renderer, state);
+            }
+        }
+    }
+
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<vello::kurbo::Rect, T>> {
+        match self {
+            BoardSize::Dynamic => None,
+            BoardSize::Fixed(slider) => slider.get_rect(renderer)
+        }
+    }
+}
+
+impl<T:Context> Interact<T> for BoardSize<T> {
+    fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) {
+        match self {
+            BoardSize::Dynamic => {},
+            BoardSize::Fixed(slider) => {
+                slider.mouse_moved(input_state, state);
+            }
+        }
+    }
+}
+
+
 fn layout<T:Context>() -> Layout<Items<T>, T> {
     let items = Items::default();
     make_layout!(items:Items<T>, #vert(4.) {
         domain_switch,
         board_size_switch,
+        board_size,
+        #space(16.),
         #horiz(16.) {
             start_button, load_button,
         },
@@ -89,37 +123,32 @@ pub enum Outcome {
     New, LoadFromFile
 }
 
-impl<T:Context> StartDialog<T> {
-    pub fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
+impl<T:Context> Draw<T> for StartDialog<T> {
+    fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
         self.layout.draw(renderer, state);
-        match self.board_size {
-            BoardSize::Dynamic => {},
-            BoardSize::Fixed(ref mut slider) => {
-                slider.draw(renderer, state);
-            }
-        }
     }
 
-    pub fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) -> bool {
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<vello::kurbo::Rect, T>> {
+        self.layout.get_rect(renderer)
+    }
+}
+
+impl<T:Context> Interact<T> for StartDialog<T> {
+    fn mouse_moved(&mut self, input_state:&InputState, state:<T as Context>::State<'_>) {
         self.layout.mouse_moved(input_state, state);
-        match self.board_size {
-            BoardSize::Dynamic => {},
-            BoardSize::Fixed(ref mut slider) => {
-                slider.mouse_moved(input_state, state);
-            }
-        }
-        true
     }
+}
 
+impl<T:Context> StartDialog<T> {
     pub fn mouse_input(&mut self, input:&mut MouseInput) -> Option<Outcome> {
         if let Some(result) = self.layout.board_size_switch.mouse_input(input) {
-            self.board_size = if !result { BoardSize::Fixed(fixed_board_size_slider()) }
+            *self.layout.board_size.deref_mut() = if !result { BoardSize::Fixed(fixed_board_size_slider()) }
             else { BoardSize::Dynamic };
         }
         self.layout.domain_switch.mouse_input(input);
-        match self.board_size {
+        match self.layout.board_size.deref_mut() {
             BoardSize::Dynamic => {},
-            BoardSize::Fixed(ref mut slider) => {
+            BoardSize::Fixed(slider) => {
                 slider.mouse_input(input);
             }
         }
@@ -129,7 +158,7 @@ impl<T:Context> StartDialog<T> {
     }
 
     pub fn fixed_size(&self) -> Option<usize> {
-        if let BoardSize::Fixed(slider) = &self.board_size { Some(slider.value()) } else { None }
+        if let BoardSize::Fixed(slider) = self.layout.board_size.deref() { Some(slider.value()) } else { None }
     }
 
     pub fn seperate_domains(&self) -> bool {

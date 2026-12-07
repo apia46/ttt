@@ -69,10 +69,10 @@ impl<T:Context> Draw<T> for Label<T> {
         renderer.draw_text(position, layout, state);
     }
 
-    fn get_rect(&mut self, renderer:&mut Renderer) -> Contexted<Rect, T> {
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, T>> {
         let position = self.position;
         let layout = self.update_layout(renderer);
-        Contexted::from_origin_size(position, Size::new(layout.width() as f64, layout.height() as f64).wrapped())
+        Some(Contexted::from_origin_size(position, Size::new(layout.width() as f64, layout.height() as f64).wrapped()))
     }
 }
 

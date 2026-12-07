@@ -90,11 +90,26 @@ impl FourInteractState {
 
 pub trait Draw<T:Context> {
     fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>);
-    fn get_rect(&mut self, renderer:&mut Renderer) -> Contexted<Rect, T>;
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, T>>;
 }
 
 pub trait Interact<T:Context> : Draw<T> {
     fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>);
+}
+
+pub trait Union : Copy {
+    fn union(&self, other: Self) -> Self;
+}
+
+impl<T:Context> Union for Option<Contexted<Rect, T>> {
+    fn union(&self, other: Self) -> Self {
+        match (*self, other) {
+            (Some(a), Some(b)) => Some(a.union(b)),
+            (Some(a), None) => Some(a),
+            (None, Some(b)) => Some(b),
+            (None, None) => None,
+        }
+    }
 }
 
 trait Populate {

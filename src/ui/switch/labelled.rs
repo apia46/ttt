@@ -1,6 +1,6 @@
 use vello::{kurbo::{Point, Rect, Vec2}, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space, offset::OffsetContext}, ui::{self, label::{self, Label, NewLabelArgs}, Interact, Draw, switch::{NewSwitchArgs, Switch}}};
+use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space, offset::OffsetContext}, ui::{self, Draw, Interact, Union, label::{self, Label, NewLabelArgs}, switch::{NewSwitchArgs, Switch}}};
 
 pub struct LabelledSwitch<T:Context> {
     inner: Switch<(T, OffsetContext)>,
@@ -80,10 +80,10 @@ impl<T:Context> Draw<T> for LabelledSwitch<T> {
         self.label_post.draw(renderer, state!(self, state));
     }
 
-    fn get_rect(&mut self, renderer:&mut Renderer) -> Contexted<Rect, T> {
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, T>> {
         let a = self.label_pre.get_rect(renderer);
-        let b = self.inner.get_rect(renderer).out( Vec2::new(self.label_pre.width() + 20., 0.));
-        let c = self.label_post.get_rect(renderer).out(Vec2::new(self.label_pre.width() + 20., 0.));
+        let b = self.inner.get_rect(renderer).map(|r| r.out( Vec2::new(self.label_pre.width() + 20., 0.)));
+        let c = self.label_post.get_rect(renderer).map(|r| r.out(Vec2::new(self.label_pre.width() + 20., 0.)));
         a.union(b).union(c)
     }
 }

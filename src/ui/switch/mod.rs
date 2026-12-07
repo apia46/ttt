@@ -72,9 +72,9 @@ impl<T:Context> Draw<T> for Switch<T> {
         }, state);
     }
 
-    fn get_rect(&mut self, _renderer:&mut Renderer) -> Contexted<Rect, T> {
-        let offset = Vec2::new(LINE_RADIUS, LINE_RADIUS).wrapped();
-        Contexted::from_points(self.line().map(|f| f.p0) - offset, self.line().map(|f| f.p1) + offset)
+    fn get_rect(&mut self, _renderer:&mut Renderer) -> Option<Contexted<Rect, T>> {
+        let offset = Vec2::new(KNOB_RADIUS, KNOB_RADIUS).wrapped();
+        Some(Contexted::from_points(self.line().map(|f| f.p0) - offset, self.line().map(|f| f.p1) + offset))
     }
 }
 
