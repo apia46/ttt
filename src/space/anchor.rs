@@ -9,9 +9,9 @@ pub trait AnchorPoint: Copy + PartialEq + std::fmt::Debug + Default + 'static {
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
-pub struct AnchorContext<T:AnchorPoint>(PhantomData<T>);
+pub struct ScreenAnchorContext<T:AnchorPoint>(PhantomData<T>);
 
-pub type Anchor<T, U> = Contexted<T, AnchorContext<U>>;
+pub type ScreenAnchor<T, U> = Contexted<T, ScreenAnchorContext<U>>;
 
 macro_rules! anchor_point {
     ($name:ident, $position:expr) => {
@@ -32,7 +32,7 @@ anchor_point!(BottomLeft, Vec2::new(0.0, 1.0));
 anchor_point!(BottomMiddle, Vec2::new(0.5, 1.0));
 anchor_point!(BottomRight, Vec2::new(1.0, 1.0));
 
-impl<T:AnchorPoint> Context for AnchorContext<T> {
+impl<T:AnchorPoint> Context for ScreenAnchorContext<T> {
     type State<'a> = &'a Window;
 
     fn transform_from<'a>(state:Self::State<'a>) -> Affine {

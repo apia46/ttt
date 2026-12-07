@@ -26,26 +26,26 @@ impl<T:Draw<(U, OffsetContext)>, U:Context> Draw<U> for Item<T, U> {
     }
 }
 
-impl<T:Draw<(U, OffsetContext)> + Interact<(U, OffsetContext)>, U:Context> Interact<U> for Item<T, U> {
+impl<T:Interact<(U, OffsetContext)>, U:Context> Interact<U> for Item<T, U> {
     fn mouse_moved(&mut self, input_state:&InputState, state:U::State<'_>) {
         self.inner.mouse_moved(input_state, (state, self.position));
     }
 }
 
-impl<'a, T:Draw<(U, OffsetContext)>, U:Context> From<T> for Item<T, U> {
+impl<T:Draw<(U, OffsetContext)>, U:Context> From<T> for Item<T, U> {
     fn from(value: T) -> Self {
         Item { position: Vec2::ZERO, inner: value, _context: PhantomData }
     }
 }
 
-impl<'a, T:Draw<(U, OffsetContext)>, U:Context> Deref for Item<T, U> {
+impl<T:Draw<(U, OffsetContext)>, U:Context> Deref for Item<T, U> {
     type Target = T;
     fn deref(&self) -> &Self::Target {
         &self.inner
     }
 }
 
-impl<'a, T:Draw<(U, OffsetContext)>, U:Context> DerefMut for Item<T, U> {
+impl<T:Draw<(U, OffsetContext)>, U:Context> DerefMut for Item<T, U> {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.inner
     }

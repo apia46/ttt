@@ -1,18 +1,18 @@
 use serde::{Deserialize, Serialize};
 use vello::kurbo::{Point, Size};
 
-use crate::{game::{Player, STYLE}, input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Camera, Space, World, anchor::{Anchor, AnchorContext, BottomMiddle}}, ui::{button::simple::{NewSimpleButtonArgs, SimpleButton}, Interact, Draw}, window::Window};
+use crate::{game::{Player, STYLE}, input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Camera, Space, World, anchor::{ScreenAnchor, ScreenAnchorContext, BottomMiddle}}, ui::{button::simple::{NewSimpleButtonArgs, SimpleButton}, Interact, Draw}, window::Window};
 
 #[derive(Serialize, Deserialize)]
 pub struct EndState {
     winner: Option<Player>,
     #[serde(skip)] #[serde(default="restart_button")]
-    restart_button: SimpleButton<'static, AnchorContext<BottomMiddle>>,
+    restart_button: SimpleButton<'static, ScreenAnchorContext<BottomMiddle>>,
 }
 
-fn restart_button() -> SimpleButton<'static, AnchorContext<BottomMiddle>> {
+fn restart_button() -> SimpleButton<'static, ScreenAnchorContext<BottomMiddle>> {
     SimpleButton::new(NewSimpleButtonArgs {
-        rect: Anchor::from_center_size(Point::new(0., -50.).wrapped(), Size::new(100., 50.).wrapped()),
+        rect: ScreenAnchor::from_center_size(Point::new(0., -50.).wrapped(), Size::new(100., 50.).wrapped()),
         text: "Restart", style: STYLE.into(), disabled: false,
     })
 }

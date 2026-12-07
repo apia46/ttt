@@ -1,7 +1,7 @@
 use educe::Educe;
 use macros::parse_color;
 
-use crate::{game::start_dialog::Outcome, input::{InputState, MouseInput}, render::Renderer, save, space::{Camera, anchor::{AnchorContext, TopLeft}}, ui::{self, Draw, Interact}, window::Window};
+use crate::{game::start_dialog::Outcome, input::{InputState, MouseInput}, render::Renderer, save, space::{Camera, anchor::{ScreenAnchorContext, TopLeft}}, ui::{self, Draw, Interact}, window::Window};
 
 mod start_dialog;
 mod play;
@@ -24,7 +24,7 @@ const STYLE:ui::Style = ui::Style {
 #[derive(Educe)]
 #[educe(Default)]
 pub enum GameState {
-    #[educe(Default)] Start(StartDialog<AnchorContext<TopLeft>>),
+    #[educe(Default)] Start(StartDialog<ScreenAnchorContext<TopLeft>>),
     Play(PlayState),
 }
 
