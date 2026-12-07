@@ -1,4 +1,4 @@
-use std::ops::{Deref, DerefMut};
+use std::ops::DerefMut;
 
 use educe::Educe;
 use vello::kurbo::{Line, Point, Size};
@@ -19,7 +19,8 @@ struct Items<T:Context> {
     domain_switch: item!(LabelledSwitch<T>),
     #[educe(Default=board_size_switch().into())]
     board_size_switch: item!(LabelledSwitch<T>),
-    board_size: item!(BoardSize<T>),
+    #[educe(Default=Some(fixed_board_size()).into())]
+    fixed_board_size: item!(Option<SimpleSlider<T>>),
     #[educe(Default=start_button().into())]
     start_button: item!(SimpleButton<'static, T>),
     #[educe(Default=load_button().into())]
@@ -28,54 +29,16 @@ struct Items<T:Context> {
 
 impl<T:Context> ItemsHolder<T> for Items<T> {
     fn interacts(&mut self) -> impl IntoIterator<Item=&mut dyn Interact<T>> {
-        [interact!(&mut self.domain_switch), interact!(&mut self.board_size_switch), interact!(&mut self.start_button), interact!(&mut self.load_button), interact!(&mut self.board_size)]
+        [interact!(&mut self.domain_switch), interact!(&mut self.board_size_switch), interact!(&mut self.start_button), interact!(&mut self.load_button), interact!(&mut self.fixed_board_size)]
     }
 }
-
-#[derive(Educe)]
-#[educe(Default)]
-enum BoardSize<T:Context> {
-    Dynamic,
-    #[educe(Default)]
-    Fixed(#[educe(Default=fixed_board_size_slider())] SimpleSlider<T>),
-}
-
-impl<T:Context> Draw<T> for BoardSize<T> {
-    fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
-        match self {
-            BoardSize::Dynamic => {},
-            BoardSize::Fixed(slider) => {
-                slider.draw(renderer, state);
-            }
-        }
-    }
-
-    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<vello::kurbo::Rect, T>> {
-        match self {
-            BoardSize::Dynamic => None,
-            BoardSize::Fixed(slider) => slider.get_rect(renderer)
-        }
-    }
-}
-
-impl<T:Context> Interact<T> for BoardSize<T> {
-    fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) {
-        match self {
-            BoardSize::Dynamic => {},
-            BoardSize::Fixed(slider) => {
-                slider.mouse_moved(input_state, state);
-            }
-        }
-    }
-}
-
 
 fn layout<T:Context>() -> Layout<Items<T>, T> {
     let items = Items::default();
     make_layout!(items:Items<T>, #vert(4.) {
         domain_switch,
         board_size_switch,
-        board_size,
+        fixed_board_size,
         #space(16.),
         #horiz(16.) {
             start_button, load_button,
@@ -97,7 +60,7 @@ fn board_size_switch<T:Context>() -> LabelledSwitch<T> {
     })
 }
 
-fn fixed_board_size_slider<T:Context>() -> SimpleSlider<T> {
+fn fixed_board_size<T:Context>() -> SimpleSlider<T> {
     SimpleSlider::new(NewSimpleSliderArgs {
         line: Line::new(Point::new(-170., -130.), Point::new(50., -130.)).wrapped(),
         range: (1..=16).into(), value: 2, disabled: false, style: STYLE.into()
@@ -142,13 +105,13 @@ impl<T:Context> Interact<T> for StartDialog<T> {
 impl<T:Context> StartDialog<T> {
     pub fn mouse_input(&mut self, input:&mut MouseInput) -> Option<Outcome> {
         if let Some(result) = self.layout.board_size_switch.mouse_input(input) {
-            *self.layout.board_size.deref_mut() = if !result { BoardSize::Fixed(fixed_board_size_slider()) }
-            else { BoardSize::Dynamic };
+            *self.layout.fixed_board_size.deref_mut() = if !result { Some(fixed_board_size()) }
+            else { None };
         }
         self.layout.domain_switch.mouse_input(input);
-        match self.layout.board_size.deref_mut() {
-            BoardSize::Dynamic => {},
-            BoardSize::Fixed(slider) => {
+        match self.layout.fixed_board_size.deref_mut() {
+            None => {},
+            Some(slider) => {
                 slider.mouse_input(input);
             }
         }
@@ -158,7 +121,7 @@ impl<T:Context> StartDialog<T> {
     }
 
     pub fn fixed_size(&self) -> Option<usize> {
-        if let BoardSize::Fixed(slider) = self.layout.board_size.deref() { Some(slider.value()) } else { None }
+        self.layout.fixed_board_size.as_ref().map(|s| s.value())
     }
 
     pub fn seperate_domains(&self) -> bool {

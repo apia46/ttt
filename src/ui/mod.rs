@@ -1,3 +1,4 @@
+use either::Either::{self, Left, Right};
 use vello::{kurbo::Rect, peniko::Color};
 use winit::event::{ElementState, MouseButton};
 
@@ -122,6 +123,51 @@ impl Populate for Option<TextLayout> {
     fn populate(&mut self, renderer:&mut Renderer, args:Self::Args<'_>) {
         if self.is_none() {
             *self = Some(renderer.build_text(args))
+        }
+    }
+}
+
+impl<T:Draw<U>, U:Context> Draw<U> for Option<T> {
+    fn draw(&mut self, renderer:&mut Renderer, state:<U as Context>::State<'_>) {
+        if let Some(inner) = self {
+            inner.draw(renderer, state);
+        }
+    }
+
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, U>> {
+        self.as_mut().and_then(|inner| inner.get_rect(renderer))
+    }
+}
+
+impl<T:Interact<U>, U:Context> Interact<U> for Option<T> {
+    fn mouse_moved(&mut self, input_state:&InputState, state:<U as Context>::State<'_>) {
+        if let Some(inner) = self {
+            inner.mouse_moved(input_state, state);
+        }
+    }
+}
+impl<T:Draw<V>, U:Draw<V>, V:Context> Draw<V> for Either<T, U> {
+    fn draw(&mut self, renderer:&mut Renderer, state:V::State<'_>) {
+        match self {
+            Left(inner) => inner.draw(renderer, state),
+            Right(inner) => inner.draw(renderer, state),
+        }
+    }
+
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, V>> {
+        match self {
+            Left(inner) => inner.get_rect(renderer),
+            Right(inner) => inner.get_rect(renderer),
+        }
+    }
+}
+
+// not sure how useful this is
+impl<T:Interact<V>, U:Interact<V>, V:Context> Interact<V> for Either<T, U> {
+    fn mouse_moved(&mut self, input_state:&InputState, state:V::State<'_>) {
+        match self {
+            Left(inner) => inner.mouse_moved(input_state, state),
+            Right(inner) => inner.mouse_moved(input_state, state),
         }
     }
 }

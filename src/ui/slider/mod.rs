@@ -2,7 +2,7 @@ use std::range::RangeInclusive;
 
 use vello::{kurbo::{Circle, Line, Point, Rect, Vec2}, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted, Space}, ui::{FourInteractState, Draw}, util::RangeLerp};
+use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted, Space}, ui::{Draw, FourInteractState, Interact}, util::RangeLerp};
 
 const LINE_RADIUS:f64 = 4.;
 const KNOB_RADIUS:f64 = 8.;
@@ -43,17 +43,6 @@ impl<T:Context> Slider<T> {
         self.line.along(self.range.unlerp(self.value))
     }
 
-    pub fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) {
-        let mouse_position = input_state.mouse_position.convert(state);
-        if self.interact_state.pressed {
-            self.value = self.range.lerp(self.line.project_clamped(mouse_position));
-        }
-        self.interact_state.update_hover(
-            self.line.distance_squared(mouse_position) < LINE_RADIUS.powi(2)
-            || self.knob_position().distance_squared(mouse_position) < KNOB_RADIUS.powi(2)
-        );
-    }
-
     pub fn mouse_input(&mut self, input:&mut MouseInput) {
         if !self.disabled { self.interact_state.update_input(input); }
     }
@@ -81,6 +70,19 @@ impl<T:Context> Draw<T> for Slider<T> {
     fn get_rect(&mut self, _renderer:&mut Renderer) -> Option<Contexted<Rect, T>> {
         let offset = Vec2::new(KNOB_RADIUS, KNOB_RADIUS).wrapped();
         Some(Contexted::from_points(self.line.map(|f| f.p0) - offset, self.line.map(|f| f.p1) + offset))
+    }
+}
+
+impl<T:Context> Interact<T> for Slider<T> {
+    fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) {
+        let mouse_position = input_state.mouse_position.convert(state);
+        if self.interact_state.pressed {
+            self.value = self.range.lerp(self.line.project_clamped(mouse_position));
+        }
+        self.interact_state.update_hover(
+            self.line.distance_squared(mouse_position) < LINE_RADIUS.powi(2)
+            || self.knob_position().distance_squared(mouse_position) < KNOB_RADIUS.powi(2)
+        );
     }
 }
 

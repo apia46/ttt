@@ -12,6 +12,9 @@ macro_rules! item {
     ($ty:ident<$lifetime:lifetime, $context:ty>) => {
         crate::ui::layout::Item<$ty<$lifetime, ($context, crate::space::offset::OffsetContext)>, $context>
     };
+    ($ty:ident<$ty2:ident<$context:ty>>) => {
+        crate::ui::layout::Item<$ty<$ty2<($context, crate::space::offset::OffsetContext)>>, $context>
+    };
     ($ty:ident<$context:ty>) => {
         crate::ui::layout::Item<$ty<($context, crate::space::offset::OffsetContext)>, $context>
     };
