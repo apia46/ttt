@@ -257,10 +257,12 @@ impl PlayState {
     #[must_use]
     pub fn mouse_input(&mut self, input_state:&InputState, input:&mut MouseInput, window:&Window, camera:&mut Camera) -> bool {
         if self.bottom_right_buttons.home_button.mouse_input(input) { camera.home(window); }
-        if self.bottom_right_buttons.save_button.mouse_input(input) { save::save(self).unwrap(); }
+        if self.bottom_right_buttons.save_button.mouse_input(input) {
+            if let Err(e)  = save::save(self) { println!("{e:?}"); }
+        }
         if self.bottom_right_buttons.save_and_exit_button.mouse_input(input) {
-            save::save(self).unwrap();
-            return true
+            if let Err(e)  = save::save(self) { println!("{e:?}"); }
+            else { return true }
         }
         match self.state {
             PlayStateState::Play => {
