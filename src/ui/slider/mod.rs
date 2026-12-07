@@ -80,8 +80,7 @@ impl<T:Context> Interact<T> for Slider<T> {
             self.value = self.range.lerp(self.line.project_clamped(mouse_position));
         }
         self.interact_state.update_hover(
-            self.line.distance_squared(mouse_position) < LINE_RADIUS.powi(2)
-            || self.knob_position().distance_squared(mouse_position) < KNOB_RADIUS.powi(2)
+            self.line.distance_squared(mouse_position) < KNOB_RADIUS.powi(2)
         );
     }
 }

@@ -3,7 +3,7 @@ use std::ops::DerefMut;
 use educe::Educe;
 use vello::kurbo::{Line, Point, Size};
 
-use crate::{game::STYLE, input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space}, ui::{Draw, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::{ItemsHolder, Layout, interact, item, make_layout}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}, switch::labelled::{LabelledSwitch, NewLabelledSwitchArgs}}};
+use crate::{game::STYLE, input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space}, ui::{Draw, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::{Layout, item, make_layout}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}, switch::labelled::{LabelledSwitch, NewLabelledSwitchArgs}}};
 
 #[derive(Educe)]
 #[educe(Default)]
@@ -27,21 +27,16 @@ struct Items<T:Context> {
     load_button: item!(SimpleButton<'static, T>),
 }
 
-impl<T:Context> ItemsHolder<T> for Items<T> {
-    fn interacts(&mut self) -> impl IntoIterator<Item=&mut dyn Interact<T>> {
-        [interact!(&mut self.domain_switch), interact!(&mut self.board_size_switch), interact!(&mut self.start_button), interact!(&mut self.load_button), interact!(&mut self.fixed_board_size)]
-    }
-}
-
 fn layout<T:Context>() -> Layout<Items<T>, T> {
     let items = Items::default();
     make_layout!(items:Items<T>, Point::new(50., 50.).wrapped(), #vert(4.) {
-        domain_switch,
-        board_size_switch,
-        fixed_board_size,
+        domain_switch : Interact,
+        board_size_switch : Interact,
+        fixed_board_size : Interact,
         #space(16.),
         #horiz(16.) {
-            start_button, load_button,
+            start_button : Interact,
+            load_button : Interact,
         },
     })
 }

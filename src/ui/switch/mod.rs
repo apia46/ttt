@@ -82,8 +82,7 @@ impl<T:Context> Interact<T> for Switch<T> {
     fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) {
         let mouse_position = input_state.mouse_position.convert(state);
         self.interact_state.update_hover(
-            self.line().distance_squared(mouse_position) < LINE_RADIUS.powi(2)
-            || self.knob_position().distance_squared(mouse_position) < KNOB_RADIUS.powi(2)
+            self.line().distance_squared(mouse_position) < KNOB_RADIUS.powi(2)
         );
     }
 }

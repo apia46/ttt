@@ -12,10 +12,6 @@ pub struct Item<T:Draw<(U, OffsetContext)>, U:Context> {
     _context: PhantomData<U>,
 }
 
-pub trait ItemsHolder<T:Context> {
-    fn interacts(&mut self) -> impl IntoIterator<Item=&mut dyn Interact<T>>;
-}
-
 pub trait Positionable<T:Context> : Draw<T> {
     fn set_origin(&mut self, to:Vec2, renderer:&mut Renderer) -> Option<Contexted<Rect, T>>;
 }
