@@ -4,7 +4,9 @@ use educe::Educe;
 use vello::kurbo::{Point, Vec2};
 use winit::{event::{ElementState, KeyEvent, MouseButton}, keyboard::{KeyCode, PhysicalKey}};
 
-use crate::{board::Position, space::Screen, window::Window};
+use ttt_core::Position;
+
+use crate::{space::Screen, window::Window};
 use crate::state::State;
 
 pub struct MouseInput {

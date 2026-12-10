@@ -3,7 +3,9 @@ use serde::{Deserialize, Serialize};
 use vello::{kurbo::{Point, Rect, Size, Vec2}, peniko::Color};
 use vello_common::color::HueDirection;
 
-use crate::{board::{BoardState, Direction, LayerState, Position, Value}, game::STYLE, input::{InputState, MouseInput}, render::{Renderer, draw}, save, space::{Camera, Context, Contexted, Screen, Space, World, anchor::{BottomMiddle, BottomRight, ScreenAnchor, ScreenAnchorContext}, offset::OffsetContext}, ui::{Draw, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::{Item, Layout, anchor::Anchor, make_layout}, popup::choice::{self, ChoicePopup, NewChoicePopupArgs}}, window::Window};
+use ttt_core::{Player, Value, Direction, Position};
+
+use crate::{board::{BoardState, LayerState, position::PositionExtend}, game::STYLE, input::{InputState, MouseInput}, render::{Renderer, draw}, save, space::{Camera, Context, Contexted, Screen, Space, World, anchor::{BottomMiddle, BottomRight, ScreenAnchor, ScreenAnchorContext}, offset::OffsetContext}, ui::{Draw, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::{Item, Layout, anchor::Anchor, make_layout}, popup::choice::{self, ChoicePopup, NewChoicePopupArgs}}, window::Window};
 
 mod domain;
 mod end;
@@ -12,43 +14,12 @@ use domain::Domain;
 pub use end::EndState;
 use macros::parse_color;
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-pub enum Player { X, O }
-impl Player {
-    #[must_use]
-    pub fn to_value(self) -> Value {
-        match self {
-            Player::X => Value::X,
-            Player::O => Value::O,
-        }
-    }
-
-    #[must_use]
-    pub fn other(self) -> Player {
-        match self {
-            Player::X => Player::O,
-            Player::O => Player::X,
-        }
-    }
-
-    #[must_use]
-    pub fn color(player:Option<Player>) -> Color {
-        match player {
-            None => parse_color!("#ff00ff"),
-            Some(Player::X) => parse_color!("#00ffff"),
-            Some(Player::O) => parse_color!("#ff0066"),
-        }
-    }
-}
-
-impl From<Value> for Option<Option<Player>> {
-    fn from(value: Value) -> Self {
-        match value {
-            Value::X => Some(Some(Player::X)),
-            Value::O => Some(Some(Player::O)),
-            Value::Tie => Some(None),
-            _ => None,
-        }
+#[must_use]
+pub fn color(player:Option<Player>) -> Color {
+    match player {
+        None => parse_color!("#ff00ff"),
+        Some(Player::X) => parse_color!("#00ffff"),
+        Some(Player::O) => parse_color!("#ff0066"),
     }
 }
 
@@ -318,7 +289,7 @@ impl PlayState {
                 let in_domain_o = prev.in_domain_o && (domain_o.depth() <= prev.layer || domain_o.matches_at(direction, prev.layer));
                 let filled = prev.filled.or_else(|| layer.value.into());
                 DrawSceneState {
-                    scale, pos: prev.pos + direction * scale, layer: prev.layer + 1,
+                    scale, pos: prev.pos + (direction * scale).wrapped(), layer: prev.layer + 1,
                     matching_mouse_position, in_domain_x, in_domain_o, filled
                 }
             }
@@ -327,10 +298,10 @@ impl PlayState {
             let rect = World::<Rect>::from_points(s.pos - half_size, s.pos + half_size);
             let mut fill = match (s.in_domain_x, s.in_domain_o, s.filled) {
                 (true, true, None) => parse_color!("#ffffff44"),
-                (true, false, None) => Player::color(Some(Player::X)).with_alpha(0.2),
-                (false, true, None) => Player::color(Some(Player::O)).with_alpha(0.2),
+                (true, false, None) => color(Some(Player::X)).with_alpha(0.2),
+                (false, true, None) => color(Some(Player::O)).with_alpha(0.2),
                 (false, false, None) => parse_color!("#0000"),
-                (_, _, Some(player)) => Player::color(player).with_alpha(0.4),
+                (_, _, Some(player)) => color(player).with_alpha(0.4),
             };
             if s.matching_mouse_position {
                 fill = fill.lerp(Color::WHITE, 0.2, HueDirection::Shorter);
@@ -338,14 +309,14 @@ impl PlayState {
             renderer.draw_rect(draw::DrawRectArgs {
                 rect, style: draw::Style { stroke: Some((s.scale * 0.05, Color::WHITE)), fill: Some(fill) },
             }, &camera);
-            if let Some(image) = value.image() {
+            if let Some(image) = crate::board::image(value) {
                 renderer.draw_image(draw::DrawImageArgs { rect, image, alpha: 1.0 }, &camera);
             }
         }
         match self.state {
             PlayStateState::Play => {
                 renderer.draw_text_immediate(Screen::<Point>::new(20., 20.), draw::BuildTextArgs {
-                    text: &format!("turn: {:?}", self.turn), font_size: 100., color: Player::color(Some(self.turn)), center: (false, false)
+                    text: &format!("turn: {:?}", self.turn), font_size: 100., color: color(Some(self.turn)), center: (false, false)
                 }, ());
             },
             PlayStateState::ExpandPrompt(ref mut prompt) => {

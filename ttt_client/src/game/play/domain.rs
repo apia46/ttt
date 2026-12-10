@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{board::Position, game::Player};
+use ttt_core::{Position, Player};
 
 #[derive(Serialize, Deserialize)]
 pub enum Domain {

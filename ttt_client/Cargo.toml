@@ -1,10 +1,11 @@
 [package]
-name = "ttt"
+name = "ttt_client"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-macros = { path = "macros" }
+macros = { path = "../macros" }
+ttt_core = { path = "../ttt_core", features = ["client"] }
 bytemuck = "1.25.2"
 educe = "0.8.1"
 env_logger = "0.11.11"
@@ -17,7 +18,6 @@ vello = "0.11.0"
 wgpu = "30.0.1"
 winit = "0.30.13"
 num-traits = "0.2.19"
-num_enum = "0.7.6"
 vello_common = "0.4.0"
 rfd = "0.18.0"
 serde = { version = "1.0.229", features = ["derive"] }

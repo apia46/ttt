@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 use vello::kurbo::{Point, Size};
 
-use crate::{game::{Player, STYLE}, input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Camera, Space, World, anchor::{ScreenAnchor, ScreenAnchorContext, BottomMiddle}}, ui::{button::simple::{NewSimpleButtonArgs, SimpleButton}, Interact, Draw}, window::Window};
+use ttt_core::Player;
+use crate::{game::STYLE, input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Camera, Space, World, anchor::{ScreenAnchor, ScreenAnchorContext, BottomMiddle}}, ui::{button::simple::{NewSimpleButtonArgs, SimpleButton}, Interact, Draw}, window::Window};
 
 #[derive(Serialize, Deserialize)]
 pub struct EndState {
@@ -29,7 +30,7 @@ impl EndState {
             Some(Player::O) => "Player O win!",
         };
         renderer.draw_text_immediate(World::<Point>::new(0., -470.), draw::BuildTextArgs {
-            text, font_size: 70., color: Player::color(self.winner), center: (true, true)
+            text, font_size: 70., color: crate::game::play::color(self.winner), center: (true, true)
         }, &camera);
         self.restart_button.draw(renderer, window);
     }

@@ -7,7 +7,7 @@ mod start_dialog;
 mod play;
 
 use start_dialog::StartDialog;
-pub use play::{Player, PlayState};
+pub use play::PlayState;
 
 const STYLE:ui::Style = ui::Style {
     fill_color: parse_color!("#223344"),

@@ -1,28 +1,22 @@
-use std::{io::Cursor, sync::{LazyLock, Arc}, ops::{Add, AddAssign, Index, IndexMut, Mul}};
+use std::{io::Cursor, sync::{LazyLock, Arc}};
 
-use num_enum::TryFromPrimitive;
 use serde::{Deserialize, Serialize};
-use vello::{kurbo::Vec2, peniko::{Blob, ImageData, ImageAlphaType}};
+use vello::peniko::{Blob, ImageData, ImageAlphaType};
 use vello_common::pixmap::Pixmap;
+
+use ttt_core::{Direction, Value, Position};
+
+use crate::board::position::PositionExtend;
 
 pub const BOARD_SIZE:f64 = 800.;
 
-mod position;
-
-pub use position::Position;
-
-use crate::space::{Space, World};
+pub mod position;
 
 // a recursive tic tac toe board
 #[derive(Serialize, Deserialize)]
 pub struct BoardState {
     pub layers: usize,
     pub board: LayerState,
-}
-
-#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
-pub enum Value {
-    X, O, Tie, Some, #[default] Empty,
 }
 
 macro_rules! image {
@@ -41,41 +35,14 @@ macro_rules! image {
         }
     };
 }
-
-impl Value {
-    #[must_use]
-    pub fn image(self) -> Option<ImageData> {
-        Some(match self {
-            Value::X => image!("../../assets/x.png", 32, 32),
-            Value::O => image!("../../assets/o.png", 32, 32),
-            Value::Tie => image!("../../assets/tie.png", 32, 32),
-            Value::Some => image!("../../assets/some.png", 32, 32),
-            Value::Empty => return None
-        })
-    }
-
-    #[must_use]
-    pub fn is_full(self) -> bool {
-        match self {
-            Value::X | Value::O | Value::Tie => true,
-            _ => false,
-        }
-    }
-}
-
-#[derive(Clone, Copy, TryFromPrimitive, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[repr(u8)]
-pub enum Direction {
-    TL, TM, TR,
-    ML, MM, MR,
-    BL, BM, BR,
-}
-
-impl Direction {
-    #[must_use]
-    pub fn next(self) -> Option<Direction> {
-        (self as u8 + 1).try_into().ok()
-    }
+pub fn image(val:Value) -> Option<ImageData> {
+    Some(match val {
+        Value::X => image!("../../assets/x.png", 32, 32),
+        Value::O => image!("../../assets/o.png", 32, 32),
+        Value::Tie => image!("../../assets/tie.png", 32, 32),
+        Value::Some => image!("../../assets/some.png", 32, 32),
+        Value::Empty => return None
+    })
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -107,7 +74,7 @@ impl LayerState {
 
     pub fn expand_or_create_to(&mut self, pos:&Position) -> &mut LayerState {
         let mut layer_curr = self;
-        for direction in &pos.0 {
+        for direction in pos.as_ref() {
             if let Some(ref mut content) = layer_curr.content {
                 content.expanded = true;
                 layer_curr = &mut content.further[*direction];
@@ -129,7 +96,7 @@ impl LayerState {
 
     pub fn get_or_create_to(&mut self, pos:&Position) -> &mut LayerState {
         let mut layer_curr = self;
-        for direction in &pos.0 {
+        for direction in pos.as_ref() {
             if let Some(ref mut content) = layer_curr.content {
                 layer_curr = &mut content.further[*direction];
             } else {
@@ -230,7 +197,7 @@ where I: FnOnce() -> T + Copy, R: Fn(&T, Direction, &LayerState) -> T {
                 }
             }
             let value = stack[stack.len()-1].1.value;
-            (Position(stack.into_iter().map(|(d, _)| d).collect()), value)
+            (stack.into_iter().map(|(d, _)| d).collect::<Vec<Direction>>().into(), value)
         } else {
             // first iteration
             let mut pos_curr = Position::default();
@@ -253,49 +220,6 @@ where I: FnOnce() -> T + Copy, R: Fn(&T, Direction, &LayerState) -> T {
         };
         self.curr = Some(pos);
         Some((value, self.states.last().unwrap().clone())) // is this clone necessary?
-    }
-}
-
-impl Add<Direction> for Position {
-    type Output = Position;
-    fn add(self, rhs: Direction) -> Self::Output {
-        Position(self.0.iter().copied().chain([rhs]).collect())
-    }
-}
-
-impl AddAssign<Direction> for Position {
-    fn add_assign(&mut self, rhs: Direction) {
-        *self = self.clone() + rhs
-    }
-}
-
-impl<T> Index<Direction> for [T; 9] {
-    type Output = T;
-    fn index(&self, index:Direction) -> &Self::Output {
-        &self[index as usize]
-    }
-}
-
-impl<T> IndexMut<Direction> for [T; 9] {
-    fn index_mut(&mut self, index:Direction) -> &mut Self::Output {
-        &mut self[index as usize]
-    }
-}
-
-impl Mul<f64> for Direction {
-    type Output = World<Vec2>;
-    fn mul(self, rhs: f64) -> Self::Output {
-        match self {
-            Direction::TL => Vec2::new(-rhs, -rhs),
-            Direction::TM => Vec2::new(0., -rhs),
-            Direction::TR => Vec2::new(rhs, -rhs),
-            Direction::ML => Vec2::new(-rhs, 0.),
-            Direction::MM => Vec2::new(0., 0.),
-            Direction::MR => Vec2::new(rhs, 0.),
-            Direction::BL => Vec2::new(-rhs, rhs),
-            Direction::BM => Vec2::new(0., rhs),
-            Direction::BR => Vec2::new(rhs,rhs),
-        }.wrapped()
     }
 }
 

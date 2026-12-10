@@ -1,0 +1,13 @@
+[package]
+name = "ttt_core"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+num_enum = "0.7.6"
+kurbo = { version = "0.13.1", optional = true }
+
+[features]
+client = ["dep:kurbo"]
+

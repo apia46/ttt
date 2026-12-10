@@ -1,21 +1,37 @@
-use serde::{Deserialize, Serialize};
 use vello::kurbo::Vec2;
+use ttt_core::{Direction, Position, PositionSpecificity};
 
-use crate::{board::{Direction, LayerContent, LayerState}, space::{Space, World}};
+use crate::{board::{LayerContent, LayerState}, space::{World, Space}};
 
-// from big layers down to small layers
-#[derive(Default, Clone, Debug, Serialize, Deserialize)]
-pub struct Position(pub(super) Box<[Direction]>);
-
-#[derive(Clone, Copy, Debug)]
-pub enum PositionSpecificity { TooShallow, JustRight, TooDeep }
-
-impl Position {
+pub trait PositionExtend {
     /// returns a vec of directions, and then the resulting layer from that direction,
     /// so if its like [(d1, l1), (d2, l2)], then board[d1] = l1; l1[d2] = l2
     #[must_use]
-    pub fn get_stack_checked<'a>(&self, board:&'a LayerState) -> (Vec<(Direction, &'a LayerState)>, PositionSpecificity) {
-        let pos = &self.0;
+    fn get_stack_checked<'a>(&self, board:&'a LayerState) -> (Vec<(Direction, &'a LayerState)>, PositionSpecificity);
+
+    #[must_use]
+    fn get_stack<'a>(&self, board:&'a LayerState) -> Vec<(Direction, &'a LayerState)>;
+
+    #[must_use]
+    fn get_layer_checked<'a>(&self, board:&'a LayerState, require_visible:bool) -> (&'a LayerState, PositionSpecificity);
+
+    #[must_use]
+    fn get_layer<'a>(&self, board:&'a LayerState, require_visible:bool) -> &'a LayerState;
+
+    #[must_use]
+    fn get_layer_mut_checked<'a>(&self, board:&'a mut LayerState, require_visible:bool) -> (&'a mut LayerState, PositionSpecificity);
+
+    #[must_use]
+    fn get_layer_mut<'a>(&self, board:&'a mut LayerState, require_visible:bool) -> &'a mut LayerState;
+
+    /// scaled such that it is from 0 to 1
+    #[must_use]
+    fn from_vec2_visible(vec2: World<Vec2>, board:&LayerState) -> Option<Position>;
+}
+
+impl PositionExtend for Position {
+    fn get_stack_checked<'a>(&self, board:&'a LayerState) -> (Vec<(Direction, &'a LayerState)>, PositionSpecificity) {
+        let pos = self.as_ref();
         let mut stack = vec![];
         let mut layer_curr = board;
         let mut pos_index = 0;
@@ -32,16 +48,14 @@ impl Position {
         else { (stack, PositionSpecificity::JustRight) }
     }
 
-    #[must_use]
-    pub fn get_stack<'a>(&self, board:&'a LayerState) -> Vec<(Direction, &'a LayerState)> {
+    fn get_stack<'a>(&self, board:&'a LayerState) -> Vec<(Direction, &'a LayerState)> {
         let (stack, specificity) = self.get_stack_checked(board);
         if matches!(specificity, PositionSpecificity::TooDeep) { panic!() }
         stack
     }
 
-    #[must_use]
-    pub fn get_layer_checked<'a>(&self, board:&'a LayerState, require_visible:bool) -> (&'a LayerState, PositionSpecificity) {
-        let pos = &self.0;
+    fn get_layer_checked<'a>(&self, board:&'a LayerState, require_visible:bool) -> (&'a LayerState, PositionSpecificity) {
+        let pos = self.as_ref();
         let mut layer_curr = board;
         for direction in pos.iter().copied() {
             if let Some(LayerContent { ref further, .. }) = layer_curr.content {
@@ -52,16 +66,14 @@ impl Position {
         else { (layer_curr, PositionSpecificity::JustRight) }
     }
 
-    #[must_use]
-    pub fn get_layer<'a>(&self, board:&'a LayerState, require_visible:bool) -> &'a LayerState {
+    fn get_layer<'a>(&self, board:&'a LayerState, require_visible:bool) -> &'a LayerState {
         let (layer, specificity) = self.get_layer_checked(board, require_visible);
         if matches!(specificity, PositionSpecificity::TooDeep) { panic!() }
         layer
     }
 
-    #[must_use]
-    pub fn get_layer_mut_checked<'a>(&self, board:&'a mut LayerState, require_visible:bool) -> (&'a mut LayerState, PositionSpecificity) {
-        let pos = &self.0;
+    fn get_layer_mut_checked<'a>(&self, board:&'a mut LayerState, require_visible:bool) -> (&'a mut LayerState, PositionSpecificity) {
+        let pos = self.as_ref();
         let mut layer_curr = board;
         for direction in pos.iter().copied() {
             if let Some(LayerContent { ref mut further, .. }) = layer_curr.content {
@@ -72,26 +84,13 @@ impl Position {
         else { (layer_curr, PositionSpecificity::JustRight) }
     }
 
-    #[must_use]
-    pub fn get_layer_mut<'a>(&self, board:&'a mut LayerState, require_visible:bool) -> &'a mut LayerState {
+    fn get_layer_mut<'a>(&self, board:&'a mut LayerState, require_visible:bool) -> &'a mut LayerState {
         let (layer, specificity) = self.get_layer_mut_checked(board, require_visible);
         if matches!(specificity, PositionSpecificity::TooDeep) { panic!() }
         layer
     }
 
-    #[must_use]
-    pub fn matches_at(&self, check:Direction, index:usize) -> bool {
-        self.0.get(index).is_some_and(|d| *d == check)
-    }
-
-    #[must_use]
-    pub fn depth(&self) -> usize {
-        self.0.len()
-    }
-
-    /// scaled such that it is from 0 to 1
-    #[must_use]
-    pub fn from_vec2_visible(mut vec2: World<Vec2>, board:&LayerState) -> Option<Position> {
+    fn from_vec2_visible(mut vec2: World<Vec2>, board:&LayerState) -> Option<Position> {
         if vec2.as_ref().x < 0. || vec2.as_ref().x >= 1. || vec2.as_ref().y < 0. || vec2.as_ref().y >= 1. {
             return None;
         }
@@ -117,34 +116,9 @@ impl Position {
             };
             pos.push(dir);
             vec2 *= 3.;
-            vec2 -= dir * 1. + Vec2::new(1., 1.).wrapped();
+            vec2 -= (dir * 1. + Vec2::new(1., 1.)).wrapped();
             layer = &further[dir];
         }
-        Some(Position(pos.into()))
-    }
-
-    #[must_use]
-    pub fn out_one(&self) -> Option<Position> {
-        if self.0.len() == 0 { return None }
-        Some(Position(self.0[..self.0.len() - 1].iter().copied().collect()))
-    }
-
-    #[must_use]
-    pub fn without(&self, index:usize) -> Option<Position> {
-        if self.0.len() == 0 { return None }
-        Some(Position(self.0[..index].iter().chain(&self.0[index+1..]).copied().collect()))
-    }
-
-    #[must_use]
-    pub fn within(&self, other:&Position) -> bool {
-        if self.0.len() < other.0.len() { return false }
-        self.0.iter().zip(other.0.iter()).all(|(this, that)| *this == *that)
+        Some(pos.into())
     }
 }
-
-impl From<Vec<Direction>> for Position {
-    fn from(value: Vec<Direction>) -> Self {
-        Position(value.into())
-    }
-}
-
