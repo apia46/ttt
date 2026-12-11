@@ -86,7 +86,7 @@ impl ApplicationHandler for AppHandler {
 }
 
 #[must_use]
-fn tick(start:&Instant, previous:&mut Duration, length:&Duration) -> Option<f64> {
+pub fn tick(start:&Instant, previous:&mut Duration, length:&Duration) -> Option<f64> {
     let current = start.elapsed();
     let delta_time = current - *previous;
     if delta_time >= *length {

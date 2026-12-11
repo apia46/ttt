@@ -5,7 +5,7 @@ use vello_common::color::HueDirection;
 
 use ttt_core::{Player, Value, Direction, Position};
 
-use crate::{board::{BoardState, LayerState, position::PositionExtend}, game::STYLE, input::{InputState, MouseInput}, render::{Renderer, draw}, save, space::{Camera, Context, Contexted, Screen, Space, World, anchor::{BottomMiddle, BottomRight, ScreenAnchor, ScreenAnchorContext}, offset::OffsetContext}, ui::{Draw, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::{Item, Layout, anchor::Anchor, make_layout}, popup::choice::{self, ChoicePopup, NewChoicePopupArgs}}, window::Window};
+use crate::{board::{BoardState, LayerState, position::PositionExtend}, game::STYLE, input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Camera, Context, Contexted, Screen, Space, World, anchor::{BottomMiddle, BottomRight, ScreenAnchor, ScreenAnchorContext}, offset::OffsetContext}, ui::{Draw, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::{Item, Layout, anchor::Anchor, make_layout}, popup::choice::{self, ChoicePopup, NewChoicePopupArgs}}, window::Window};
 
 mod domain;
 mod end;
@@ -93,6 +93,8 @@ fn layout<T:Context>() -> Anchor<Layouted<(T, OffsetContext)>, T, BottomRight> {
         save_and_exit_button : Interact, save_button : Interact, home_button : Interact,
     }), Point::new(-10., -10.).wrapped())
 }
+
+pub enum Outcome { Save, SaveAndExit, GameEnd }
 
 impl PlayState {
     #[must_use]
@@ -226,15 +228,10 @@ impl PlayState {
 
     // returns whether or not youre going back to the start menu
     #[must_use]
-    pub fn mouse_input(&mut self, input_state:&InputState, input:&mut MouseInput, window:&Window, camera:&mut Camera) -> bool {
+    pub fn mouse_input(&mut self, input_state:&InputState, input:&mut MouseInput, window:&Window, camera:&mut Camera) -> Option<Outcome> {
         if self.bottom_right_buttons.home_button.mouse_input(input) { camera.home(window); }
-        if self.bottom_right_buttons.save_button.mouse_input(input) {
-            if let Err(e)  = save::save(self) { println!("{e:?}"); }
-        }
-        if self.bottom_right_buttons.save_and_exit_button.mouse_input(input) {
-            if let Err(e)  = save::save(self) { println!("{e:?}"); }
-            else { return true }
-        }
+        if self.bottom_right_buttons.save_button.mouse_input(input) { return Some(Outcome::Save) }
+        if self.bottom_right_buttons.save_and_exit_button.mouse_input(input) { return Some(Outcome::SaveAndExit) }
         match self.state {
             PlayStateState::Play => {
                 if input.consume_lclick() {
@@ -261,7 +258,7 @@ impl PlayState {
             },
             PlayStateState::End(ref mut end_state) => {
                 if end_state.mouse_input(input) {
-                    return true;
+                    return Some(Outcome::GameEnd)
                 } else if let Some(position) = &input_state.mouse_board_position {
                     if input.consume_lclick() && position.depth() < self.board.layers {
                         position.get_layer_mut(&mut self.board.board, true).expand_or_create();
@@ -269,7 +266,7 @@ impl PlayState {
                 }
             }
         }
-        false
+        return None;
     }
 
     pub fn draw(&mut self, renderer:&mut Renderer, input_state:&InputState, window:&Window, camera:&Camera) {

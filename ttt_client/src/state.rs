@@ -21,6 +21,7 @@ impl State {
         if self.camera.camera_moved {
             input::mouse_moved(self.input_state.mouse_position, self, window);
         }
+        self.game_state.process();
     }
 }
 

@@ -1,7 +1,9 @@
+use std::path::PathBuf;
+
 use educe::Educe;
 use macros::parse_color;
 
-use crate::{game::start_dialog::Outcome, input::{InputState, MouseInput}, render::Renderer, save, space::{Camera, anchor::{ScreenAnchorContext, TopLeft}}, ui::{self, Draw, Interact}, window::Window};
+use crate::{game::start_dialog::Outcome, input::{InputState, MouseInput}, render::Renderer, save::{self, SaveState}, space::{Camera, anchor::{ScreenAnchorContext, TopLeft}}, ui::{self, Draw, Interact}, window::Window};
 
 mod start_dialog;
 mod play;
@@ -25,12 +27,12 @@ const STYLE:ui::Style = ui::Style {
 #[educe(Default)]
 pub enum GameState {
     #[educe(Default)] Start(StartDialog<ScreenAnchorContext<TopLeft>>),
-    Play(PlayState),
+    Play(PlayState, SaveState),
 }
 
 impl GameState {
     pub fn start_game(&mut self, fixed_size:Option<usize>, seperate_domains:bool) {
-        *self = GameState::Play(PlayState::new(fixed_size, seperate_domains));
+        *self = GameState::Play(PlayState::new(fixed_size, seperate_domains), SaveState::new());
     }
 
     fn restart(&mut self) {
@@ -42,7 +44,7 @@ impl GameState {
             GameState::Start(start_state) => {
                 start_state.draw(renderer, window);
             },
-            GameState::Play(play_state) => {
+            GameState::Play(play_state, _) => {
                 play_state.draw(renderer, input_state, window, camera);
             },
         }
@@ -53,7 +55,7 @@ impl GameState {
             GameState::Start(start_state) => {
                 start_state.mouse_moved(input_state, window);
             },
-            GameState::Play(play_state) => {
+            GameState::Play(play_state, _) => {
                 play_state.mouse_moved(input_state, window, camera);
             },
         }
@@ -69,18 +71,36 @@ impl GameState {
                         self.start_game(fixed_size, seperate_domains);
                     },
                     Some(Outcome::LoadFromFile) => {
-                        match save::load() {
-                            Ok(state) => { *self = GameState::Play(state); },
+                        match save::load(PathBuf::default()) {
+                            Ok((play_state, save_state)) => { *self = GameState::Play(play_state, save_state); },
                             Err(e) => { println!("{e:?}"); }
                         }
                     },
                     None => {}
                 }
             },
-            GameState::Play(play_state) => {
-                if play_state.mouse_input(input_state, input, window, camera) {
-                    self.restart();
+            GameState::Play(play_state, save_state) => {
+                if let Some(outcome) = play_state.mouse_input(input_state, input, window, camera) {
+                    match outcome {
+                        play::Outcome::Save => {
+                            if let Err(e) = save_state.save(play_state) { println!("{e:?}"); }
+                        },
+                        play::Outcome::GameEnd => { self.restart(); },
+                        play::Outcome::SaveAndExit => {
+                            if let Err(e) = save_state.save(play_state) { println!("{e:?}"); }
+                            else { self.restart(); }
+                        }
+                    }
                 }
+            }
+        }
+    }
+
+    pub fn process(&mut self) {
+        match self {
+            GameState::Start(_) => {},
+            GameState::Play(play_state, save_state) => {
+                save_state.process(play_state);
             }
         }
     }
