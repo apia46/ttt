@@ -5,7 +5,13 @@ use vello_common::color::HueDirection;
 
 use ttt_core::{Player, Value, Direction, Position};
 
-use crate::{board::{BoardState, LayerState, position::PositionExtend}, game::STYLE, input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Camera, Context, Contexted, Screen, Space, World, anchor::{BottomMiddle, BottomRight, ScreenAnchor, ScreenAnchorContext}, offset::OffsetContext}, ui::{Draw, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::{Item, Layout, anchor::Anchor, make_layout}, popup::choice::{self, ChoicePopup, NewChoicePopupArgs}}, window::Window};
+use crate::board::{BoardState, LayerState, position::PositionExtend};
+use crate::game::STYLE;
+use crate::input::{InputState, MouseInput};
+use crate::render::{Renderer, draw};
+use crate::space::{Camera, Context, Contexted, Screen, Space, World, anchor::{BottomMiddle, BottomRight, ScreenAnchor, ScreenAnchorContext}, offset::OffsetContext};
+use crate::ui::{Draw, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::{Layout, anchor::Anchor, item, make_layout}, popup::choice::{self, ChoicePopup, NewChoicePopupArgs}};
+use crate::window::Window;
 
 mod domain;
 mod end;
@@ -23,7 +29,6 @@ pub fn color(player:Option<Player>) -> Color {
     }
 }
 
-type Layouted<T> = Layout<BottomRightButtons<T>, T>;
 
 #[derive(Serialize, Deserialize)]
 pub struct PlayState {
@@ -33,19 +38,22 @@ pub struct PlayState {
     state: PlayStateState,
     expand_denied: bool,
     #[serde(skip, default="layout")]
-    // i need to figure something out lmao
-    bottom_right_buttons: Anchor<Layouted<(ScreenAnchorContext<BottomRight>, OffsetContext)>, ScreenAnchorContext<BottomRight>, BottomRight>,
+    bottom_right_buttons: Anchor<Layout<BottomRightButtons<(ScreenAnchorContext<BottomRight>, OffsetContext)>>, BottomRight>,
 }
 
 #[derive(Educe)]
 #[educe(Default)]
 pub struct BottomRightButtons<T:Context> {
     #[educe(Default=home_button().into())]
-    home_button:Item<SimpleButton<'static, (T, OffsetContext)>, T>,
+    home_button:item!(SimpleButton<'static, T>),
     #[educe(Default=save_button().into())]
-    save_button:Item<SimpleButton<'static, (T, OffsetContext)>, T>,
+    save_button:item!(SimpleButton<'static, T>),
     #[educe(Default=save_and_exit_button().into())]
-    save_and_exit_button:Item<SimpleButton<'static, (T, OffsetContext)>, T>,
+    save_and_exit_button:item!(SimpleButton<'static, T>),
+}
+
+impl<T:Context> HasContext for BottomRightButtons<T> {
+    type Ctx = T;
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -87,7 +95,7 @@ fn save_and_exit_button<T:Context>() -> SimpleButton<'static, T> {
 }
 
 #[must_use]
-fn layout<T:Context>() -> Anchor<Layouted<(T, OffsetContext)>, T, BottomRight> {
+fn layout<T:Context>() -> Anchor<Layout<BottomRightButtons<(T, OffsetContext)>>, BottomRight> {
     let items = BottomRightButtons::default();
     Anchor::new(make_layout!(items:BottomRightButtons<(T, OffsetContext)>, Point::ZERO.wrapped(), #horiz(10.) {
         save_and_exit_button : Interact, save_button : Interact, home_button : Interact,

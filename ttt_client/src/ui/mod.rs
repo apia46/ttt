@@ -2,7 +2,7 @@ use either::Either::{self, Left, Right};
 use vello::{kurbo::Rect, peniko::Color};
 use winit::event::{ElementState, MouseButton};
 
-use crate::{input::{InputState, MouseInput}, render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted}};
+use crate::{input::{InputState, MouseInput}, render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted, offset::OffsetContext}};
 
 pub mod layout;
 
@@ -89,13 +89,17 @@ impl FourInteractState {
     }
 }
 
-pub trait Draw<T:Context> {
-    fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>);
-    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, T>>;
+pub trait HasContext {
+    type Ctx : Context;
 }
 
-pub trait Interact<T:Context> : Draw<T> {
-    fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>);
+pub trait Draw : HasContext {
+    fn draw(&mut self, renderer:&mut Renderer, state:<Self::Ctx as Context>::State<'_>);
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, Self::Ctx>>;
+}
+
+pub trait Interact : Draw {
+    fn mouse_moved(&mut self, input_state:&InputState, state:<Self::Ctx as Context>::State<'_>);
 }
 
 pub trait Union : Copy {
@@ -127,26 +131,35 @@ impl Populate for Option<TextLayout> {
     }
 }
 
-impl<T:Draw<U>, U:Context> Draw<U> for Option<T> {
-    fn draw(&mut self, renderer:&mut Renderer, state:<U as Context>::State<'_>) {
+impl<T:HasContext> HasContext for Option<T> {
+    type Ctx = T::Ctx;
+}
+
+impl<T:Draw> Draw for Option<T> {
+    fn draw(&mut self, renderer:&mut Renderer, state:<Self::Ctx as Context>::State<'_>) {
         if let Some(inner) = self {
             inner.draw(renderer, state);
         }
     }
 
-    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, U>> {
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, Self::Ctx>> {
         self.as_mut().and_then(|inner| inner.get_rect(renderer))
     }
 }
 
-impl<T:Interact<U>, U:Context> Interact<U> for Option<T> {
-    fn mouse_moved(&mut self, input_state:&InputState, state:<U as Context>::State<'_>) {
+impl<T:Interact> Interact for Option<T> {
+    fn mouse_moved(&mut self, input_state:&InputState, state:<T::Ctx as Context>::State<'_>) {
         if let Some(inner) = self {
             inner.mouse_moved(input_state, state);
         }
     }
 }
-impl<T:Draw<V>, U:Draw<V>, V:Context> Draw<V> for Either<T, U> {
+
+impl<T:HasContext<Ctx=V>, U:HasContext<Ctx=V>, V:Context> HasContext for Either<T, U> {
+    type Ctx = V;
+}
+
+impl<T:Draw<Ctx=V>, U:Draw<Ctx=V>, V:Context> Draw for Either<T, U> {
     fn draw(&mut self, renderer:&mut Renderer, state:V::State<'_>) {
         match self {
             Left(inner) => inner.draw(renderer, state),
@@ -163,12 +176,21 @@ impl<T:Draw<V>, U:Draw<V>, V:Context> Draw<V> for Either<T, U> {
 }
 
 // not sure how useful this is
-impl<T:Interact<V>, U:Interact<V>, V:Context> Interact<V> for Either<T, U> {
+impl<T:Interact<Ctx=V>, U:Interact<Ctx=V>, V:Context> Interact for Either<T, U> {
     fn mouse_moved(&mut self, input_state:&InputState, state:V::State<'_>) {
         match self {
             Left(inner) => inner.mouse_moved(input_state, state),
             Right(inner) => inner.mouse_moved(input_state, state),
         }
     }
+}
+
+// bizarre marker trait thing
+pub trait DrawOffset : Draw<Ctx=(Self::InnerCtx, OffsetContext)> {
+    type InnerCtx : Context;
+}
+
+impl<T:Draw<Ctx=(U, OffsetContext)>, U:Context> DrawOffset for T {
+    type InnerCtx = U;
 }
 

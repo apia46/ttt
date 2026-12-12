@@ -1,6 +1,6 @@
 use vello::{kurbo::{Point, Rect, Vec2}, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space, offset::OffsetContext}, ui::{self, Draw, Interact, Union, label::{self, Label, NewLabelArgs}, switch::{NewSwitchArgs, Switch}}};
+use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space, offset::OffsetContext}, ui::{self, Draw, HasContext, Interact, Union, label::{self, Label, NewLabelArgs}, switch::{NewSwitchArgs, Switch}}};
 
 pub struct LabelledSwitch<T:Context> {
     inner: Switch<(T, OffsetContext)>,
@@ -73,7 +73,11 @@ impl<T:Context> LabelledSwitch<T> {
     }
 }
 
-impl<T:Context> Draw<T> for LabelledSwitch<T> {
+impl<T:Context> HasContext for LabelledSwitch<T> {
+    type Ctx = T;
+}
+
+impl<T:Context> Draw for LabelledSwitch<T> {
     fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
         self.label_pre.draw(renderer, state);
         self.inner.draw(renderer, state!(self, state));
@@ -88,7 +92,7 @@ impl<T:Context> Draw<T> for LabelledSwitch<T> {
     }
 }
 
-impl<T:Context> Interact<T> for LabelledSwitch<T> {
+impl<T:Context> Interact for LabelledSwitch<T> {
     fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) {
         self.inner.mouse_moved(input_state, state!(self, state));
     }

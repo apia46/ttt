@@ -1,6 +1,6 @@
 use vello::{kurbo::Rect, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted}, ui::{InteractState, Interact, Draw}};
+use crate::{input::{InputState, MouseInput}, render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted}, ui::{Draw, HasContext, Interact, InteractState}};
 
 pub mod simple;
 
@@ -37,7 +37,11 @@ impl<T:Context> Button<T> {
     }
 }
 
-impl<T:Context> Draw<T> for Button<T> {
+impl<T:Context> HasContext for Button<T> {
+    type Ctx = T;
+}
+
+impl<T:Context> Draw for Button<T> {
     fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>){
         renderer.draw_rect(draw::DrawRectArgs {
             rect: self.rect,
@@ -53,7 +57,7 @@ impl<T:Context> Draw<T> for Button<T> {
     }
 }
 
-impl<T:Context> Interact<T> for Button<T> {
+impl<T:Context> Interact for Button<T> {
     fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) {
         self.interact_state.update_hover(self.rect.contains(input_state.mouse_position.convert(state)));
     }

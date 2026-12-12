@@ -2,7 +2,7 @@ use std::range::RangeInclusive;
 
 use vello::{kurbo::{Line, Point, Rect}, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, offset::OffsetContext}, ui::{self, Draw, Interact, Union, label::{self, Label, NewLabelArgs}, slider::{NewSliderArgs, Slider}}};
+use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, offset::OffsetContext}, ui::{self, Draw, HasContext, Interact, Union, label::{self, Label, NewLabelArgs}, slider::{NewSliderArgs, Slider}}};
 
 pub struct SimpleSlider<T:Context> {
     inner: Slider<T>,
@@ -55,7 +55,11 @@ impl<T:Context> SimpleSlider<T> {
     }
 }
 
-impl<T:Context> Draw<T> for SimpleSlider<T> {
+impl<T:Context> HasContext for SimpleSlider<T> {
+    type Ctx = T;
+}
+
+impl<T:Context> Draw for SimpleSlider<T> {
     fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
         self.inner.draw(renderer, state);
         self.value_indicator.draw(renderer, (state, self.inner.knob_position().to_vec2().to_inner()));
@@ -68,7 +72,7 @@ impl<T:Context> Draw<T> for SimpleSlider<T> {
     }
 }
 
-impl<T:Context> Interact<T> for SimpleSlider<T> {
+impl<T:Context> Interact for SimpleSlider<T> {
     fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) {
         self.inner.mouse_moved(input_state, state);
         self.value_indicator.text = self.inner.value.to_string();

@@ -2,7 +2,7 @@ use std::ops::{Deref, DerefMut};
 use either::Either::{self, Left, Right};
 use vello::kurbo::{Point, Rect, Size, Vec2};
 
-use crate::{input::InputState, render::Renderer, space::{Context, Contexted, Space}, ui::{Draw, Interact, layout::items::Positionable} };
+use crate::{input::InputState, render::Renderer, space::{Context, Contexted, Space}, ui::{Draw, HasContext, Interact, layout::items::Positionable} };
 
 mod items;
 pub use items::Item;
@@ -10,13 +10,13 @@ pub mod anchor;
 
 macro_rules! item {
     ($ty:ident<$lifetime:lifetime, $context:ty>) => {
-        crate::ui::layout::Item<$ty<$lifetime, ($context, crate::space::offset::OffsetContext)>, $context>
+        crate::ui::layout::Item<$ty<$lifetime, ($context, crate::space::offset::OffsetContext)>>
     };
     ($ty:ident<$ty2:ident<$context:ty>>) => {
-        crate::ui::layout::Item<$ty<$ty2<($context, crate::space::offset::OffsetContext)>>, $context>
+        crate::ui::layout::Item<$ty<$ty2<($context, crate::space::offset::OffsetContext)>>>
     };
     ($ty:ident<$context:ty>) => {
-        crate::ui::layout::Item<$ty<($context, crate::space::offset::OffsetContext)>, $context>
+        crate::ui::layout::Item<$ty<($context, crate::space::offset::OffsetContext)>>
     };
 }
 pub(crate) use item;
@@ -41,7 +41,7 @@ macro_rules! layout_recurse {
     };
     ($itemsty:ident, $gen:ty, $i:ident, $v:ident, $($name:ident).* : Interact, $($tail:tt)*) => {
         {
-            fn temp<TEMP:crate::space::Context>(h:&mut $itemsty<TEMP>) -> &mut dyn crate::ui::Interact<TEMP> { &mut h$(.$name)* as _ }
+            fn temp<TEMP:crate::space::Context>(h:&mut $itemsty<TEMP>) -> &mut dyn crate::ui::Interact<Ctx=TEMP> { &mut h$(.$name)* as _ }
             $i.push(Box::from(temp) as _);
         }
         $v.push(crate::ui::layout::LayoutPart::Item(|h: &mut $itemsty<$gen>| &mut h$(.$name)*));
@@ -85,47 +85,47 @@ macro_rules! make_layout {
 }
 pub(crate) use make_layout;
 
-pub type Interacts<T, U> = Vec<Box<dyn for<'a> Fn(&'a mut T)->&'a mut dyn Interact<U>>>;
+pub type Interacts<T> = Vec<Box<dyn for<'a> Fn(&'a mut T)->&'a mut dyn Interact<Ctx=<T as HasContext>::Ctx>>>;
 
-pub struct Layout<T, U:Context> {
+pub struct Layout<T:HasContext> {
     items: T,
-    position: Contexted<Point, U>,
-    inner: Container<T, U>,
-    interacts: Interacts<T, U>,
+    position: Contexted<Point, T::Ctx>,
+    inner: Container<T>,
+    interacts: Interacts<T>,
 }
 
-impl<T, U:Context> Layout<T, U> {
-    pub fn new(items:T, position:Contexted<Point, U>, inner:Container<T, U>, interacts:Interacts<T, U>) -> Self {
+impl<T:HasContext> Layout<T> {
+    pub fn new(items:T, position:Contexted<Point, T::Ctx>, inner:Container<T>, interacts:Interacts<T>) -> Self {
         Layout { items, position, inner, interacts }
     }
 }
 
-pub enum LayoutPart<T, U:Context> {
-    Item(fn(&mut T) -> &mut dyn Positionable<U>), // we cant make use of recursive offsetcontexts because, like, everything at a different layer would need to have a different offsetcontext here
-    Container(Container<T, U>),
+pub enum LayoutPart<T:HasContext> {
+    Item(fn(&mut T) -> &mut dyn Positionable<Ctx=T::Ctx>), // we cant make use of recursive offsetcontexts because, like, everything at a different layer would need to have a different offsetcontext here
+    Container(Container<T>),
     Space(f64),
 }
 
 #[allow(unused)]
 pub enum FlowDirection { Vertical, Horizontal }
 
-pub struct Container<T, U:Context> {
+pub struct Container<T:HasContext> {
     flow: FlowDirection,
     spacing: f64,
-    contents: Vec<LayoutPart<T, U>>,
-    rect: Option<Contexted<Rect, U>>,
+    contents: Vec<LayoutPart<T>>,
+    rect: Option<Contexted<Rect, T::Ctx>>,
 }
 
-impl<T, U:Context> Container<T, U> {
-    pub fn new(flow:FlowDirection, spacing:f64, contents:Vec<LayoutPart<T, U>>) -> Self {
+impl<T:HasContext> Container<T> {
+    pub fn new(flow:FlowDirection, spacing:f64, contents:Vec<LayoutPart<T>>) -> Self {
         Container {
             flow, spacing, contents, rect: None
         }
     }
 }
 
-impl<T, U:Context> LayoutPart<T, U> {
-    fn update_positioning(&mut self, items:&mut T, renderer:&mut Renderer, offset:Vec2) -> Either<Option<Contexted<Rect, U>>, f64> {
+impl<T:HasContext> LayoutPart<T> {
+    fn update_positioning(&mut self, items:&mut T, renderer:&mut Renderer, offset:Vec2) -> Either<Option<Contexted<Rect, T::Ctx>>, f64> {
         match self {
             LayoutPart::Item(reference) => {
                 Left((reference)(items).set_origin(offset, renderer))
@@ -135,7 +135,7 @@ impl<T, U:Context> LayoutPart<T, U> {
         }
     }
 
-    fn draw(&mut self, items:&mut T, renderer:&mut Renderer, state:U::State<'_>) {
+    fn draw(&mut self, items:&mut T, renderer:&mut Renderer, state:<T::Ctx as Context>::State<'_>) {
         match self {
             LayoutPart::Item(reference) => {
                 let item = (reference)(items);
@@ -155,8 +155,8 @@ impl<T, U:Context> LayoutPart<T, U> {
     }
 }
 
-impl<T, U:Context> Container<T, U> {
-    fn update_positioning(&mut self, items:&mut T, renderer:&mut Renderer, mut offset:Vec2) -> Option<Contexted<Rect, U>> {
+impl<T:HasContext> Container<T> {
+    fn update_positioning(&mut self, items:&mut T, renderer:&mut Renderer, mut offset:Vec2) -> Option<Contexted<Rect, T::Ctx>> {
         let mut rect = Rect::from_origin_size(offset.to_point(), Size::ZERO).wrapped();
         for part in &mut self.contents {
             let part_shape = part.update_positioning(items, renderer, offset);
@@ -180,7 +180,7 @@ impl<T, U:Context> Container<T, U> {
         Some(rect)
     }
 
-    fn draw(&mut self, items:&mut T, renderer:&mut Renderer, state:U::State<'_>) {
+    fn draw(&mut self, items:&mut T, renderer:&mut Renderer, state:<T::Ctx as Context>::State<'_>) {
         for part in &mut self.contents {
             part.draw(items, renderer, state);
         }
@@ -193,32 +193,36 @@ impl<T, U:Context> Container<T, U> {
     }
 }
 
-impl<T, U:Context> Deref for Layout<T, U> {
+impl<T:HasContext> Deref for Layout<T> {
     type Target = T;
     fn deref(&self) -> &Self::Target {
         &self.items
     }
 }
 
-impl<T, U:Context> DerefMut for Layout<T, U> {
+impl<T:HasContext> DerefMut for Layout<T> {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.items
     }
 }
 
-impl<T:Default, U:Context> Draw<U> for Layout<T, U> {
-    fn draw(&mut self, renderer:&mut Renderer, state:U::State<'_>) {
+impl<T:HasContext> HasContext for Layout<T> {
+    type Ctx = T::Ctx;
+}
+
+impl<T:HasContext> Draw for Layout<T> {
+    fn draw(&mut self, renderer:&mut Renderer, state:<T::Ctx as Context>::State<'_>) {
         self.inner.update_positioning(&mut self.items, renderer, self.position.to_inner().to_vec2());
         self.inner.draw(&mut self.items, renderer, state);
     }
 
-    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, U>> {
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, T::Ctx>> {
         self.inner.update_positioning(&mut self.items, renderer, self.position.to_inner().to_vec2())
     }
 }
 
-impl<T:Default, U:Context> Interact<U> for Layout<T, U> {
-    fn mouse_moved(&mut self, input_state:&InputState, state:U::State<'_>) {
+impl<T:HasContext> Interact for Layout<T> {
+    fn mouse_moved(&mut self, input_state:&InputState, state:<T::Ctx as Context>::State<'_>) {
         for interact in &self.interacts {
             (interact)(&mut self.items).mouse_moved(input_state, state);
         }

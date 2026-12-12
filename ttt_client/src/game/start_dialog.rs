@@ -3,13 +3,13 @@ use std::ops::DerefMut;
 use educe::Educe;
 use vello::kurbo::{Line, Point, Size};
 
-use crate::{game::STYLE, input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space}, ui::{Draw, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::{Layout, item, make_layout}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}, switch::labelled::{LabelledSwitch, NewLabelledSwitchArgs}}};
+use crate::{game::STYLE, input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space}, ui::{Draw, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::{Layout, item, make_layout}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}, switch::labelled::{LabelledSwitch, NewLabelledSwitchArgs}}};
 
 #[derive(Educe)]
 #[educe(Default)]
 pub struct StartDialog<T:Context> {
     #[educe(Default=layout())]
-    layout: Layout<Items<T>, T>,
+    layout: Layout<Items<T>>,
 }
 
 #[derive(Educe)]
@@ -27,7 +27,11 @@ struct Items<T:Context> {
     load_button: item!(SimpleButton<'static, T>),
 }
 
-fn layout<T:Context>() -> Layout<Items<T>, T> {
+impl<T:Context> HasContext for Items<T> {
+    type Ctx = T;
+}
+
+fn layout<T:Context>() -> Layout<Items<T>> {
     let items = Items::default();
     make_layout!(items:Items<T>, Point::new(50., 50.).wrapped(), #vert(4.) {
         domain_switch : Interact,
@@ -81,7 +85,11 @@ pub enum Outcome {
     New, LoadFromFile
 }
 
-impl<T:Context> Draw<T> for StartDialog<T> {
+impl<T:Context> HasContext for StartDialog<T> {
+    type Ctx = T;
+}
+
+impl<T:Context> Draw for StartDialog<T> {
     fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
         self.layout.draw(renderer, state);
     }
@@ -91,7 +99,7 @@ impl<T:Context> Draw<T> for StartDialog<T> {
     }
 }
 
-impl<T:Context> Interact<T> for StartDialog<T> {
+impl<T:Context> Interact for StartDialog<T> {
     fn mouse_moved(&mut self, input_state:&InputState, state:<T as Context>::State<'_>) {
         self.layout.mouse_moved(input_state, state);
     }

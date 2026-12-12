@@ -2,7 +2,7 @@ use std::range::RangeInclusive;
 
 use vello::{kurbo::{Circle, Line, Point, Rect, Vec2}, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted, Space}, ui::{Draw, FourInteractState, Interact}, util::RangeLerp};
+use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted, Space}, ui::{Draw, FourInteractState, HasContext, Interact}, util::RangeLerp};
 
 const LINE_RADIUS:f64 = 4.;
 const KNOB_RADIUS:f64 = 8.;
@@ -48,7 +48,11 @@ impl<T:Context> Slider<T> {
     }
 }
 
-impl<T:Context> Draw<T> for Slider<T> {
+impl<T:Context> HasContext for Slider<T> {
+    type Ctx = T;
+}
+
+impl<T:Context> Draw for Slider<T> {
     fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
         renderer.draw_line(draw::DrawLineArgs {
             line: self.line, stroke: (LINE_RADIUS*2., self.back_color)
@@ -73,7 +77,8 @@ impl<T:Context> Draw<T> for Slider<T> {
     }
 }
 
-impl<T:Context> Interact<T> for Slider<T> {
+impl<T:Context> Interact for Slider<T> {
+
     fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) {
         let mouse_position = input_state.mouse_position.convert(state);
         if self.interact_state.pressed {

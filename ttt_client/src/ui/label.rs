@@ -1,6 +1,6 @@
 use vello::{kurbo::{Point, Rect, Size}, peniko::Color};
 
-use crate::{render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted, Space}, ui::{self, Draw}};
+use crate::{render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted, Space}, ui::{self, Draw, HasContext}};
 
 #[derive(Debug)]
 pub struct Label<T:Context> {
@@ -62,7 +62,11 @@ impl<T:Context> Label<T> {
     }
 }
 
-impl<T:Context> Draw<T> for Label<T> {
+impl<T:Context> HasContext for Label<T> {
+    type Ctx = T;
+}
+
+impl<T:Context> Draw for Label<T> {
     fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
         let position = self.position;
         let layout = self.update_layout(renderer);

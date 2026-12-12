@@ -1,6 +1,6 @@
 use vello::{kurbo::{Rect, Vec2}, peniko::Color};
 
-use crate::{render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted, Space}, ui::Draw};
+use crate::{render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted, Space}, ui::{Draw, HasContext}};
 
 pub mod choice;
 
@@ -26,7 +26,11 @@ impl<T:Context> Popup<T> {
     }
 }
 
-impl<T:Context> Draw<T> for Popup<T> {
+impl<T:Context> HasContext for Popup<T> {
+    type Ctx = T;
+}
+
+impl<T:Context> Draw for Popup<T> {
     fn draw(&mut self, renderer:&mut Renderer, state:T::State<'_>) {
         renderer.draw_rect(draw::DrawRectArgs {
             rect: self.rect, style: draw::Style { stroke: Some((4., self.border_color)), fill: Some(self.fill_color) }
