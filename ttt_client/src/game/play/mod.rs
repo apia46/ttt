@@ -96,7 +96,7 @@ fn save_and_exit_button<T:Context>() -> SimpleButton<'static, T> {
 
 #[must_use]
 fn layout<T:Context>() -> Anchor<Layout<BottomRightButtons<(T, OffsetContext)>>, BottomRight> {
-    Anchor::new(make_layout!(BottomRightButtons<(T, OffsetContext)>, Point::ZERO.wrapped(), horiz(10.) {
+    Anchor::new(make_layout!(_:BottomRightButtons<(T, OffsetContext)>, Point::ZERO.wrapped(), horiz(10.) {
         save_and_exit_button+i, save_button+i, home_button+i,
     }), Point::new(-10., -10.).wrapped())
 }

@@ -1,0 +1,98 @@
+use vello::kurbo::{Point, Rect, Size};
+
+use crate::{input::InputState, render::Renderer, space::{Context, Contexted, Space}, ui::{Draw, DrawOffset, FlowDirection, HasContext, Interact, layout::{Item, Positionable}}};
+
+macro_rules! container {
+    ($ty:ident<$lifetime:lifetime, $context:ty>) => {
+        crate::ui::container::Container<$ty<$lifetime, ($context, crate::space::offset::OffsetContext)>>
+    };
+    ($ty:ident<$ty2:ident<$context:ty>>) => {
+        crate::ui::container::Container<$ty<$ty2<($context, crate::space::offset::OffsetContext)>>>
+    };
+    ($ty:ident<$context:ty>) => {
+        crate::ui::container::Container<$ty<($context, crate::space::offset::OffsetContext)>>
+    };
+}
+pub(crate) use container;
+
+pub struct Container<T:DrawOffset> {
+    items: Vec<Item<T>>,
+    position: Contexted<Point, T::InnerCtx>,
+    flow: FlowDirection,
+    spacing: f64,
+}
+
+pub struct NewContainerArgs<T:DrawOffset> {
+    pub items: Vec<Item<T>>,
+    pub position: Contexted<Point, T::InnerCtx>,
+    pub flow: FlowDirection,
+    pub spacing: f64,
+}
+
+impl<T:DrawOffset> HasContext for Container<T> {
+    type Ctx = T::InnerCtx;
+}
+
+impl<T:DrawOffset> Draw for Container<T> {
+    fn draw(&mut self, renderer:&mut Renderer, state:<Self::Ctx as Context>::State<'_>) {
+        self.update_positioning(renderer);
+        for item in &mut self.items {
+            item.draw(renderer, state);
+        }
+    }
+
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, Self::Ctx>> {
+        self.update_positioning(renderer)
+    }
+}
+
+impl<T:DrawOffset+Interact> Interact for Container<T> {
+    fn mouse_moved(&mut self, input_state:&InputState, state:<Self::Ctx as Context>::State<'_>) {
+        for item in &mut self.items {
+            item.mouse_moved(input_state, state);
+        }
+    }
+}
+
+impl<T:DrawOffset> Container<T> {
+    pub fn new(args:NewContainerArgs<T>) -> Self {
+        let NewContainerArgs { items, position, flow, spacing } = args;
+        Container { items, position, flow, spacing }
+    }
+
+    fn update_positioning(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, T::InnerCtx>> {
+        let mut offset = self.position;
+        let mut rect = Contexted::from_origin_size(offset, Size::ZERO.wrapped());
+        for item in &mut self.items {
+            item.set_origin(offset.to_inner().to_vec2(), renderer);
+            let spacing = match item.get_rect(renderer) {
+                Some(item_rect) => {
+                    rect = rect.union(item_rect);
+                    match self.flow {
+                        FlowDirection::Vertical => item_rect.as_ref().height(),
+                        FlowDirection::Horizontal => item_rect.as_ref().width()
+                    }
+                },
+                None => 0.,
+            };
+            match self.flow {
+                FlowDirection::Vertical => offset.as_mut().y += spacing + self.spacing,
+                FlowDirection::Horizontal => offset.as_mut().x += spacing + self.spacing,
+            }
+        }
+        Some(rect)
+    }
+}
+
+impl<T:DrawOffset> AsRef<Vec<Item<T>>> for Container<T> {
+    fn as_ref(&self) -> &Vec<Item<T>> {
+        &self.items
+    }
+}
+
+impl<T:DrawOffset> AsMut<Vec<Item<T>>> for Container<T> {
+    fn as_mut(&mut self) -> &mut Vec<Item<T>> {
+        &mut self.items
+    }
+}
+

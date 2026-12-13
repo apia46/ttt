@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use educe::Educe;
 use macros::parse_color;
 
@@ -70,8 +68,8 @@ impl GameState {
                         let seperate_domains = start_state.seperate_domains();
                         self.start_game(fixed_size, seperate_domains);
                     },
-                    Some(Outcome::LoadFromFile) => {
-                        match save::load(PathBuf::default()) {
+                    Some(Outcome::LoadFromFile(file)) => {
+                        match save::load(file.into()) {
                             Ok((play_state, save_state)) => { *self = GameState::Play(play_state, save_state); },
                             Err(e) => { println!("{e:?}"); }
                         }

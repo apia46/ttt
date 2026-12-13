@@ -4,6 +4,7 @@ use syn::{Error, Expr, Ident, LitFloat, Token, Type, braced, parenthesized, pars
 
 pub struct Input {
     context: Context,
+    items: Option<Expr>,
     position: Expr,
     container: Container,
 }
@@ -18,6 +19,16 @@ struct State {
 
 impl Parse for Input {
     fn parse(input: ParseStream) -> syn::Result<Self> {
+        let lookahead = input.lookahead1();
+        let items = if lookahead.peek(Ident) {
+            Some(input.parse()?)
+        } else if lookahead.peek(Token![_]) {
+            let _:Token![_] = input.parse()?;
+            None
+        } else {
+            return Err(lookahead.error())
+        };
+        let _:Token![:] = input.parse()?;
         let items_type = input.parse()?;
         let _:Token![,] = input.parse()?;
         let position = input.parse()?;
@@ -25,21 +36,25 @@ impl Parse for Input {
         let container = input.parse()?;
         Ok(Input {
             context: Context { items_type },
-            position, container
+            items, position, container
         })
     }
 }
 
 impl ToTokens for Input {
     fn to_tokens(&self, tokens: &mut TokenStream) {
-        let Input { context, position, container } = self;
+        let Input { context, items, position, container } = self;
         let Context { items_type } = &self.context;
         let mut state = State { interacts: vec![] };
         let container = container.to_tokens(context, &mut state);
         let State { interacts } = state;
+        let items = match items {
+            Some(items) => quote! { #items },
+            None => quote! { <#items_type>::default() },
+        };
         tokens.extend(quote! {
             crate::ui::layout::Layout::new(
-                <#items_type>::default(), #position, #container, vec![#(#interacts),*]
+                #items, #position, #container, vec![#(#interacts),*]
             )
         });
     }
@@ -108,7 +123,7 @@ impl Parse for Special {
 
 struct Container {
     flow: ContainerFlow,
-    spacing: LitFloat,
+    spacing: Expr,
     contents: Punctuated<LayoutPart, Token![,]>,
 }
 
@@ -117,8 +132,8 @@ enum ContainerFlow { Vertical, Horizontal }
 impl ToTokens for ContainerFlow {
     fn to_tokens(&self, tokens: &mut TokenStream) {
         match self {
-            ContainerFlow::Vertical => tokens.extend(quote! {crate::ui::layout::FlowDirection::Vertical}),
-            ContainerFlow::Horizontal => tokens.extend(quote! {crate::ui::layout::FlowDirection::Horizontal}),
+            ContainerFlow::Vertical => tokens.extend(quote! {crate::ui::FlowDirection::Vertical}),
+            ContainerFlow::Horizontal => tokens.extend(quote! {crate::ui::FlowDirection::Horizontal}),
         }
     }
 }

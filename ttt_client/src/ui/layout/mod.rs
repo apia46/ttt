@@ -2,10 +2,10 @@ use std::ops::{Deref, DerefMut};
 use either::Either::{self, Left, Right};
 use vello::kurbo::{Point, Rect, Size, Vec2};
 
-use crate::{input::InputState, render::Renderer, space::{Context, Contexted, Space}, ui::{Draw, HasContext, Interact, layout::items::Positionable} };
+use crate::{input::InputState, render::Renderer, space::{Context, Contexted, Space}, ui::{Draw, FlowDirection, HasContext, Interact} };
 
 mod items;
-pub use items::Item;
+pub use items::{Item, Positionable};
 pub mod anchor;
 
 macro_rules! item {
@@ -46,9 +46,6 @@ pub enum LayoutPart<T:HasContext> {
     Container(Container<T>),
     Space(f64),
 }
-
-#[allow(unused)]
-pub enum FlowDirection { Vertical, Horizontal }
 
 pub struct Container<T:HasContext> {
     flow: FlowDirection,

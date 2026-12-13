@@ -11,6 +11,7 @@ pub mod button;
 pub mod slider;
 pub mod switch;
 pub mod popup;
+pub mod container;
 
 #[derive(Clone, Copy)]
 pub struct Style {
@@ -185,6 +186,35 @@ impl<T:Interact<Ctx=V>, U:Interact<Ctx=V>, V:Context> Interact for Either<T, U> 
     }
 }
 
+impl<T:HasContext, U> HasContext for Result<T, U> {
+    type Ctx = T::Ctx;
+}
+
+impl<T:Draw<Ctx=V>, U:Draw<Ctx=V>, V:Context> Draw for Result<T, U> {
+    fn draw(&mut self, renderer:&mut Renderer, state:V::State<'_>) {
+        match self {
+            Ok(inner) => inner.draw(renderer, state),
+            Err(inner) => inner.draw(renderer, state),
+        }
+    }
+
+    fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, V>> {
+        match self {
+            Ok(inner) => inner.get_rect(renderer),
+            Err(inner) => inner.get_rect(renderer),
+        }
+    }
+}
+
+impl<T:Interact<Ctx=V>, U:Draw<Ctx=V>, V:Context> Interact for Result<T, U> {
+    fn mouse_moved(&mut self, input_state:&InputState, state:<T::Ctx as Context>::State<'_>) {
+        match self {
+            Ok(inner) => inner.mouse_moved(input_state, state),
+            Err(_) => {},
+        }
+    }
+}
+
 // bizarre marker trait thing
 pub trait DrawOffset : Draw<Ctx=(Self::InnerCtx, OffsetContext)> {
     type InnerCtx : Context;
@@ -193,4 +223,7 @@ pub trait DrawOffset : Draw<Ctx=(Self::InnerCtx, OffsetContext)> {
 impl<T:Draw<Ctx=(U, OffsetContext)>, U:Context> DrawOffset for T {
     type InnerCtx = U;
 }
+
+#[allow(unused)]
+pub enum FlowDirection { Vertical, Horizontal }
 

@@ -54,3 +54,18 @@ pub fn load(save_path:PathBuf) -> anyhow::Result<(PlayState, SaveState)> {
     let bytes = std::fs::read(&save_path)?;
     Ok((postcard::from_bytes(&bytes)?, SaveState::from_path(save_path)))
 }
+
+#[must_use]
+pub fn save_files() -> anyhow::Result<Vec<PathBuf>> {
+    let mut files = vec![];
+    for entry in std::fs::read_dir(&*SAVES_PATH)? {
+        let entry = entry?;
+        if !entry.file_type()?.is_file() { continue }
+        let path = entry.path();
+        let Some(extension) = path.extension().and_then(|s| s.to_str()) else { continue };
+        if extension != "ttt" { continue }
+        files.push(path);
+    }
+    Ok(files)
+}
+

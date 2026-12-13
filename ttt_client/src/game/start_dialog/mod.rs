@@ -1,10 +1,12 @@
-use std::ops::DerefMut;
+use std::{ops::DerefMut, path::Path};
 
 use educe::Educe;
 use macros::make_layout;
 use vello::kurbo::{Line, Point, Size};
 
-use crate::{game::STYLE, input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space}, ui::{Draw, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::{Layout, item}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}, switch::labelled::{LabelledSwitch, NewLabelledSwitchArgs}}};
+use crate::{game::{STYLE, start_dialog::load_button::LoadButton}, input::{InputState, MouseInput}, render::Renderer, save, space::{Context, Contexted, Space}, ui::{Draw, FlowDirection, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, container::{Container, NewContainerArgs, container}, label::{self, Label, NewLabelArgs}, layout::{Layout, item}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}, switch::labelled::{LabelledSwitch, NewLabelledSwitchArgs}}};
+
+mod load_button;
 
 #[derive(Educe)]
 #[educe(Default)]
@@ -24,24 +26,26 @@ struct Items<T:Context> {
     fixed_board_size: item!(Option<SimpleSlider<T>>),
     #[educe(Default=start_button().into())]
     start_button: item!(SimpleButton<'static, T>),
-    #[educe(Default=load_button().into())]
-    load_button: item!(SimpleButton<'static, T>),
+    #[educe(Default=load_buttons().into())]
+    load_buttons: item!(LoadButtons<T>),
 }
+
+type LoadButtons<T> = Result<container!(LoadButton<T>), Label<T>>;
 
 impl<T:Context> HasContext for Items<T> {
     type Ctx = T;
 }
 
 fn layout<T:Context>() -> Layout<Items<T>> {
-    make_layout!(Items<T>, Point::new(50., 50.).wrapped(), vert(4.) {
-        domain_switch+i,
-        board_size_switch+i,
-        fixed_board_size+i,
-        $space(16.),
-        $cont::horiz(16.) {
+    make_layout!(_:Items<T>, Point::new(50., 50.).wrapped(), horiz(0.) {
+        $cont::vert(4.) {
+            domain_switch+i,
+            board_size_switch+i,
+            fixed_board_size+i,
+            $space(16.),
             start_button+i,
-            load_button+i,
         },
+        load_buttons+i,
     })
 }
 
@@ -74,15 +78,23 @@ fn start_button<T:Context>() -> SimpleButton<'static, T> {
 }
 
 #[must_use]
-fn load_button<T:Context>() -> SimpleButton<'static, T> {
-    SimpleButton::new(NewSimpleButtonArgs {
-        rect: Contexted::from_center_size(Point::ZERO.wrapped(), Size::new(150., 50.).wrapped()),
-        text: "Load from file", style: STYLE.into(), disabled: false,
-    })
+fn load_buttons<T:Context>() -> LoadButtons<T> {
+    match save::save_files() {
+        Ok(files) => {
+            Ok(Container::new(NewContainerArgs {
+                items: files.into_iter().map(|path| LoadButton::new(path).into()).collect(),
+                position: Point::ZERO.wrapped(), flow: FlowDirection::Vertical, spacing: 20.
+            }))
+        },
+        Err(e) => Err(Label::new(NewLabelArgs {
+            text: e.to_string(), position: Point::ZERO.wrapped(),
+            style: label::Style { text_color: STYLE.accent_decline_color, ..STYLE.into() }, center: (false, false),
+        }))
+    }
 }
 
-pub enum Outcome {
-    New, LoadFromFile
+pub enum Outcome<'a> {
+    New, LoadFromFile(&'a Path)
 }
 
 impl<T:Context> HasContext for StartDialog<T> {
@@ -106,7 +118,7 @@ impl<T:Context> Interact for StartDialog<T> {
 }
 
 impl<T:Context> StartDialog<T> {
-    pub fn mouse_input(&mut self, input:&mut MouseInput) -> Option<Outcome> {
+    pub fn mouse_input<'a>(&'a mut self, input:&mut MouseInput) -> Option<Outcome<'a>> {
         if let Some(result) = self.layout.board_size_switch.mouse_input(input) {
             *self.layout.fixed_board_size.deref_mut() = if !result { Some(fixed_board_size()) }
             else { None };
@@ -119,8 +131,16 @@ impl<T:Context> StartDialog<T> {
             }
         }
         if self.layout.start_button.mouse_input(input) { Some(Outcome::New) }
-        else if self.layout.load_button.mouse_input(input) { Some(Outcome::LoadFromFile) }
-        else { None }
+        else if let Ok(buttons) = self.layout.load_buttons.as_mut() {
+            'buttons: {
+                for button in buttons.as_mut() {
+                    if button.mouse_input(input) {
+                        break 'buttons Some(Outcome::LoadFromFile(button.path()))
+                    }
+                }
+                None
+            }
+        } else { None }
     }
 
     pub fn fixed_size(&self) -> Option<usize> {
