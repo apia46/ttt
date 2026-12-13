@@ -21,71 +21,12 @@ macro_rules! item {
 }
 pub(crate) use item;
 
-macro_rules! layout_recurse {
-    ($itemsty:ident, $gen:ty, $i:ident, $v:ident,) => {};
-    ($itemsty:ident, $gen:ty, $i:ident, $v:ident, #vert($spacing:expr) { $($contents:tt)* }, $($tail:tt)*) => {
-        $v.push(crate::ui::layout::LayoutPart::Container(
-            crate::ui::layout::layout_container!(crate::ui::layout::FlowDirection::Vertical, $itemsty, $gen, $i, $spacing, $($contents)*))
-        );
-        crate::ui::layout::layout_recurse!($itemsty, $gen, $v, $($tail)*)
-    };
-    ($itemsty:ident, $gen:ty, $i:ident, $v:ident, #horiz($spacing:expr) { $($contents:tt)* }, $($tail:tt)*) => {
-        $v.push(crate::ui::layout::LayoutPart::Container(
-            crate::ui::layout::layout_container!(crate::ui::layout::FlowDirection::Horizontal, $itemsty, $gen, $i, $spacing, $($contents)*))
-        );
-        crate::ui::layout::layout_recurse!($itemsty, $gen, $i, $v, $($tail)*)
-    };
-    ($itemsty:ident, $gen:ty, $i:ident, $v:ident, #space($spacing:expr), $($tail:tt)*) => {
-        $v.push(crate::ui::layout::LayoutPart::Space($spacing));
-        crate::ui::layout::layout_recurse!($itemsty, $gen, $i, $v, $($tail)*)
-    };
-    ($itemsty:ident, $gen:ty, $i:ident, $v:ident, $($name:ident).* : Interact, $($tail:tt)*) => {
-        {
-            fn temp<TEMP:crate::space::Context>(h:&mut $itemsty<TEMP>) -> &mut dyn crate::ui::Interact<Ctx=TEMP> { &mut h$(.$name)* as _ }
-            $i.push(Box::from(temp) as _);
-        }
-        $v.push(crate::ui::layout::LayoutPart::Item(|h: &mut $itemsty<$gen>| &mut h$(.$name)*));
-        crate::ui::layout::layout_recurse!($itemsty, $gen, $i, $v, $($tail)*)
-    };
-    ($itemsty:ident, $gen:ty, $i:ident, $v:ident, $($name:ident).*, $($tail:tt)*) => {
-        $v.push(crate::ui::layout::LayoutPart::Item(|h: &mut $itemsty<$gen>| &mut h$(.$name)*));
-        crate::ui::layout::layout_recurse!($itemsty, $gen, $i, $v, $($tail)*)
-    };
-}
-pub(crate) use layout_recurse;
+pub type Interacts<T> = Vec<Box<dyn Fn(&mut T)->&mut dyn Interact<Ctx=<T as HasContext>::Ctx>>>;
 
-macro_rules! layout_container {
-    ($flow:expr, $itemsty:ident, $gen:ty, $i:ident, $spacing:expr, $($contents:tt)*) => {
-        crate::ui::layout::Container::new(
-            $flow, $spacing,
-            { let mut v = vec![]; crate::ui::layout::layout_recurse!($itemsty, $gen, $i, v, $($contents)*); v },
-        )
-    };
-    ($itemsty:ident, $gen:ty, $i:ident, #vert($spacing:expr) { $($contents:tt)* }) => {
-        crate::ui::layout::layout_container!(crate::ui::layout::FlowDirection::Vertical, $itemsty, $gen, $i, $spacing, $($contents)*)
-    };
-    ($itemsty:ident, $gen:ty, $i:ident, #horiz($spacing:expr) { $($contents:tt)* }) => {
-        crate::ui::layout::layout_container!(crate::ui::layout::FlowDirection::Horizontal, $itemsty, $gen, $i, $spacing, $($contents)*)
-    };
+// needed because of closure inference failure
+pub fn infer<T: HasContext, F: Fn(&mut T) -> &mut dyn Interact<Ctx=<T as HasContext>::Ctx>>(f: F) -> F {
+    f
 }
-pub(crate) use layout_container;
-
-macro_rules! make_layout {
-    ($items:ident : $itemsty:ident<$gen:ty>, $position:expr, $($container:tt)*) => {
-        {
-            let mut i = vec![];
-            let inner = crate::ui::layout::layout_container!($itemsty, $gen, i, $($container)*);
-            crate::ui::layout::Layout::new(
-                $items,
-                $position,
-                inner, i,
-            )
-        }
-    };
-}
-pub(crate) use make_layout;
-
-pub type Interacts<T> = Vec<Box<dyn for<'a> Fn(&'a mut T)->&'a mut dyn Interact<Ctx=<T as HasContext>::Ctx>>>;
 
 pub struct Layout<T:HasContext> {
     items: T,

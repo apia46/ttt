@@ -1,9 +1,10 @@
 use std::ops::DerefMut;
 
 use educe::Educe;
+use macros::make_layout;
 use vello::kurbo::{Line, Point, Size};
 
-use crate::{game::STYLE, input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space}, ui::{Draw, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::{Layout, item, make_layout}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}, switch::labelled::{LabelledSwitch, NewLabelledSwitchArgs}}};
+use crate::{game::STYLE, input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space}, ui::{Draw, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::{Layout, item}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}, switch::labelled::{LabelledSwitch, NewLabelledSwitchArgs}}};
 
 #[derive(Educe)]
 #[educe(Default)]
@@ -32,15 +33,14 @@ impl<T:Context> HasContext for Items<T> {
 }
 
 fn layout<T:Context>() -> Layout<Items<T>> {
-    let items = Items::default();
-    make_layout!(items:Items<T>, Point::new(50., 50.).wrapped(), #vert(4.) {
-        domain_switch : Interact,
-        board_size_switch : Interact,
-        fixed_board_size : Interact,
-        #space(16.),
-        #horiz(16.) {
-            start_button : Interact,
-            load_button : Interact,
+    make_layout!(Items<T>, Point::new(50., 50.).wrapped(), vert(4.) {
+        domain_switch+i,
+        board_size_switch+i,
+        fixed_board_size+i,
+        $space(16.),
+        $cont::horiz(16.) {
+            start_button+i,
+            load_button+i,
         },
     })
 }

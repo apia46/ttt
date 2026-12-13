@@ -10,7 +10,7 @@ use crate::game::STYLE;
 use crate::input::{InputState, MouseInput};
 use crate::render::{Renderer, draw};
 use crate::space::{Camera, Context, Contexted, Screen, Space, World, anchor::{BottomMiddle, BottomRight, ScreenAnchor, ScreenAnchorContext}, offset::OffsetContext};
-use crate::ui::{Draw, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::{Layout, anchor::Anchor, item, make_layout}, popup::choice::{self, ChoicePopup, NewChoicePopupArgs}};
+use crate::ui::{Draw, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::{Layout, anchor::Anchor, item}, popup::choice::{self, ChoicePopup, NewChoicePopupArgs}};
 use crate::window::Window;
 
 mod domain;
@@ -18,7 +18,7 @@ mod end;
 
 use domain::Domain;
 pub use end::EndState;
-use macros::parse_color;
+use macros::{make_layout, parse_color};
 
 #[must_use]
 pub fn color(player:Option<Player>) -> Color {
@@ -96,9 +96,8 @@ fn save_and_exit_button<T:Context>() -> SimpleButton<'static, T> {
 
 #[must_use]
 fn layout<T:Context>() -> Anchor<Layout<BottomRightButtons<(T, OffsetContext)>>, BottomRight> {
-    let items = BottomRightButtons::default();
-    Anchor::new(make_layout!(items:BottomRightButtons<(T, OffsetContext)>, Point::ZERO.wrapped(), #horiz(10.) {
-        save_and_exit_button : Interact, save_button : Interact, home_button : Interact,
+    Anchor::new(make_layout!(BottomRightButtons<(T, OffsetContext)>, Point::ZERO.wrapped(), horiz(10.) {
+        save_and_exit_button+i, save_button+i, home_button+i,
     }), Point::new(-10., -10.).wrapped())
 }
 

@@ -2,6 +2,8 @@ use proc_macro::TokenStream;
 use quote::quote;
 use syn::{Expr, ExprLit, Lit};
 
+mod make_layout;
+
 #[proc_macro]
 pub fn parse_color(input:TokenStream) -> TokenStream {
     let Expr::Lit(ExprLit { lit: Lit::Str(string), .. }) = syn::parse_macro_input!(input as Expr) else {
@@ -18,3 +20,10 @@ pub fn parse_color(input:TokenStream) -> TokenStream {
         }
     }
 }
+
+#[proc_macro]
+pub fn make_layout(input:TokenStream) -> TokenStream {
+    let input = syn::parse_macro_input!(input as make_layout::Input);
+    quote! { #input }.into()
+}
+

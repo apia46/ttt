@@ -1,0 +1,186 @@
+use proc_macro2::TokenStream;
+use quote::{ToTokens, quote};
+use syn::{Error, Expr, Ident, LitFloat, Token, Type, braced, parenthesized, parse::{Parse, ParseStream}, punctuated::Punctuated};
+
+pub struct Input {
+    context: Context,
+    position: Expr,
+    container: Container,
+}
+
+struct Context {
+    items_type: Type,
+}
+
+struct State {
+    interacts: Vec<TokenStream>,
+}
+
+impl Parse for Input {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let items_type = input.parse()?;
+        let _:Token![,] = input.parse()?;
+        let position = input.parse()?;
+        let _:Token![,] = input.parse()?;
+        let container = input.parse()?;
+        Ok(Input {
+            context: Context { items_type },
+            position, container
+        })
+    }
+}
+
+impl ToTokens for Input {
+    fn to_tokens(&self, tokens: &mut TokenStream) {
+        let Input { context, position, container } = self;
+        let Context { items_type } = &self.context;
+        let mut state = State { interacts: vec![] };
+        let container = container.to_tokens(context, &mut state);
+        let State { interacts } = state;
+        tokens.extend(quote! {
+            crate::ui::layout::Layout::new(
+                <#items_type>::default(), #position, #container, vec![#(#interacts),*]
+            )
+        });
+    }
+}
+
+enum LayoutPart {
+    Item(Item),
+    Special(Special),
+}
+
+impl Parse for LayoutPart {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let lookahead = input.lookahead1();
+        if lookahead.peek(Token![$]) {
+            let _:Token![$] = input.parse()?;
+            Ok(LayoutPart::Special(input.parse()?))
+        } else if lookahead.peek(Ident) {
+            Ok(LayoutPart::Item(input.parse()?))
+        } else {
+            Err(lookahead.error())
+        }
+    }
+}
+
+impl LayoutPart {
+    fn to_tokens(&self, context:&Context, state:&mut State) -> TokenStream {
+        match self {
+            LayoutPart::Item(item) => {
+                let item = item.to_tokens(context, state);
+                quote! { crate::ui::layout::LayoutPart::Item(#item) }
+            },
+            LayoutPart::Special(Special::Container(container)) => {
+                let container = container.to_tokens(context, state);
+                quote! { crate::ui::layout::LayoutPart::Container(#container) }
+            },
+            LayoutPart::Special(Special::Space(space)) => {
+                quote! { crate::ui::layout::LayoutPart::Space(#space) }
+            }
+        }
+    }
+}
+
+enum Special {
+    Container(Container),
+    Space(LitFloat),
+}
+
+impl Parse for Special {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let variant:Ident = input.parse()?;
+        match variant.to_string().as_str() {
+            "cont" => {
+                let _:Token![::] = input.parse()?;
+                Ok(Special::Container(input.parse()?))
+            },
+            "space" => {
+                let space;
+                parenthesized!(space in input);
+                let space = space.parse()?;
+                Ok(Special::Space(space))
+            },
+            _ => Err(input.error("expected "))
+        }
+    }
+}
+
+struct Container {
+    flow: ContainerFlow,
+    spacing: LitFloat,
+    contents: Punctuated<LayoutPart, Token![,]>,
+}
+
+enum ContainerFlow { Vertical, Horizontal }
+
+impl ToTokens for ContainerFlow {
+    fn to_tokens(&self, tokens: &mut TokenStream) {
+        match self {
+            ContainerFlow::Vertical => tokens.extend(quote! {crate::ui::layout::FlowDirection::Vertical}),
+            ContainerFlow::Horizontal => tokens.extend(quote! {crate::ui::layout::FlowDirection::Horizontal}),
+        }
+    }
+}
+
+impl Parse for Container {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let flow:Ident = input.parse()?;
+        let flow = match flow.to_string().as_str() {
+            "vert" => ContainerFlow::Vertical,
+            "horiz" => ContainerFlow::Horizontal,
+            _ => return Err(input.error("expected container flow (`vert` or `horiz`)")),
+        };
+        let spacing;
+        parenthesized!(spacing in input);
+        let spacing = spacing.parse()?;
+        let contents;
+        braced!(contents in input);
+        let contents = contents.parse_terminated(LayoutPart::parse, Token![,])?;
+        Ok(Container { flow, spacing, contents })
+    }
+}
+
+impl Container {
+    fn to_tokens(&self, context:&Context, state:&mut State) -> TokenStream {
+        let Container { flow, spacing, contents } = self;
+        let contents:Punctuated<TokenStream, Token![,]> = contents.iter().map(|p| p.to_tokens(context, state)).collect();
+        quote! {
+            crate::ui::layout::Container::new(#flow, #spacing, vec![#contents])
+        }
+    }
+}
+
+struct Item {
+    path: Punctuated<Ident, Token![.]>,
+    is_interact: bool,
+}
+
+impl Parse for Item {
+    fn parse(input:ParseStream) -> syn::Result<Self> {
+        let path = Punctuated::parse_separated_nonempty(input)?;
+        let is_interact = if input.peek(Token![+]) {
+            let _:Token![+] = input.parse()?;
+            let modifiers:Ident = input.parse()?;
+            if modifiers == "i" { true } else {
+                return Err(Error::new(modifiers.span(), "expected `i`"));
+            }
+        } else { false };
+        Ok(Item { path, is_interact })
+    }
+}
+
+impl Item {
+    fn to_tokens(&self, context:&Context, state:&mut State) -> TokenStream {
+        let Context { items_type, .. } = context;
+        let path = self.path.iter();
+        let path = quote! { #(.#path)* };
+        if self.is_interact {
+            state.interacts.push(quote! {
+                Box::from(crate::ui::layout::infer(|h:&mut #items_type| &mut h #path)) as _
+            })
+        }
+        quote! { |h: &mut #items_type| &mut h #path }
+    }
+}
+
