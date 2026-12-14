@@ -69,11 +69,14 @@ impl SaveState {
     }
 
     #[must_use]
-    pub fn save(&self, state:&PlayState,) -> anyhow::Result<()> {
+    pub fn save(&self, state:&PlayState) -> anyhow::Result<()> {
         let mut file = File::create(&self.save_path)?;
         let metadata = Metadata {
             start_time: self.start_time,
             save_time: Timestamp::now(),
+            layers: state.board.layers,
+            dynamic_board_size: state.expand_denied(),
+            turns: state.turns,
         };
         file.write(&[SaveFormat::V0_1_0.into()])?;
         let metadata = postcard::to_stdvec(&metadata)?;
@@ -93,6 +96,9 @@ pub enum SaveFormat { V0_1_0 }
 pub struct Metadata {
     pub start_time: Timestamp,
     pub save_time: Timestamp,
+    pub layers: usize,
+    pub dynamic_board_size: bool,
+    pub turns: usize,
 }
 
 #[must_use]

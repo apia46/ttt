@@ -34,6 +34,7 @@ pub fn color(player:Option<Player>) -> Color {
 pub struct PlayState {
     pub board: BoardState,
     pub turn: Player,
+    pub turns: usize,
     domain: Domain,
     state: PlayStateState,
     expand_denied: bool,
@@ -113,6 +114,7 @@ impl PlayState {
             let domain = if seperate_domains { Domain::Seperate(domain_pos.clone(), domain_pos) } else { Domain::Shared(domain_pos) };
             PlayState {
                 board,
+                turns: 0,
                 turn: Player::X,
                 domain,
                 state: PlayStateState::Play,
@@ -126,6 +128,7 @@ impl PlayState {
             board.board.expand_or_create();
             PlayState {
                 board,
+                turns: 0,
                 turn: Player::X,
                 domain,
                 state: PlayStateState::Play,
@@ -152,6 +155,7 @@ impl PlayState {
         let layer = position.get_layer_mut(&mut self.board.board, true);
         if !(layer.value == Value::Empty && position.within(&self.domain.current(self.turn)) && !filled) { return }
         layer.value = self.turn.to_value();
+        self.turns += 1;
         // update values
         let mut pos_curr = position.out_one().unwrap();
         let mut layer_curr:&mut LayerState;
@@ -331,6 +335,10 @@ impl PlayState {
             }
         }
         self.bottom_right_buttons.draw(renderer, window);
+    }
+
+    pub fn expand_denied(&self) -> bool {
+        self.expand_denied
     }
 }
 

@@ -26,9 +26,10 @@ impl<T:Context> HasContext for Items<T> {
 
 impl<T:Context> LoadButton<T> {
     pub fn new(path:PathBuf, metadata:Metadata) -> Self {
-        let Metadata { start_time, save_time } = metadata;
+        let Metadata { start_time, save_time, layers, dynamic_board_size, turns } = metadata;
         let start_time = format_timestamp(start_time, "%Y-%m-%d %R");
         let save_time = format_timestamp(save_time, "%Y-%m-%d %R");
+        let board_size = if dynamic_board_size { format!("{layers}+") } else { format!("{layers}") };
         let items = Items {
             label: Label::new(NewLabelArgs {
                 text: path.file_name().unwrap().to_string_lossy().to_string(),
@@ -36,7 +37,7 @@ impl<T:Context> LoadButton<T> {
                 center: (false, false)
             }).into(),
             label_info: Label::new(NewLabelArgs {
-                text: format!("started: {start_time}, last saved: {save_time}"),
+                text: format!("started: {start_time}, last saved: {save_time}\n{board_size} layers, {turns} turns"),
                 position: Point::ZERO.wrapped(), style: label::Style { font_size: STYLE.small_font_size, ..STYLE.into() },
                 center: (false, false)
             }).into(),
