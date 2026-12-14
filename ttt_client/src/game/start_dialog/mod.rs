@@ -28,6 +28,8 @@ struct Items<T:Context> {
     start_button: item!(SimpleButton<'static, T>),
     #[educe(Default=load_buttons().into())]
     load_buttons: item!(MaybeLoadButtons<T>),
+    #[educe(Default=open_saves_directory_button().into())]
+    open_saves_directory_button: item!(SimpleButton<'static, T>),
 }
 
 type MaybeLoadButtons<T> = Result<Layout<LoadButtons<T>>, Label<T>>;
@@ -54,7 +56,10 @@ fn layout<T:Context>() -> Layout<Items<T>> {
             $space(16.),
             start_button+i,
         },
-        load_buttons+i,
+        $cont::vert(20.) {
+            load_buttons+i,
+            open_saves_directory_button+i,
+        }
     })
 }
 
@@ -118,6 +123,13 @@ fn load_buttons<T:Context>() -> MaybeLoadButtons<T> {
     }
 }
 
+fn open_saves_directory_button<T:Context>() -> SimpleButton<'static, T> {
+    SimpleButton::new(NewSimpleButtonArgs {
+        rect: Contexted::from_center_size(Point::ZERO.wrapped(), Size::new(200., 50.).wrapped()),
+        text: "Open saves location", style: STYLE.into(), disabled: false
+    })
+}
+
 pub enum Outcome<'a> {
     New, LoadFromFile(&'a Path)
 }
@@ -154,6 +166,11 @@ impl<T:Context> StartDialog<T> {
             Some(slider) => {
                 slider.mouse_input(input);
             }
+        }
+        if self.layout.open_saves_directory_button.mouse_input(input) {
+             if let Err(e) = save::open_saves_directory() {
+                println!("{e:?}");
+             }
         }
         if self.layout.start_button.mouse_input(input) { Some(Outcome::New) }
         else if let Ok(buttons) = self.layout.load_buttons.as_mut() {

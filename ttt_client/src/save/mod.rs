@@ -24,6 +24,10 @@ pub struct SaveState {
     start_time: Timestamp,
 }
 
+pub fn open_saves_directory() -> anyhow::Result<()> {
+    Ok(open::that_detached(&*SAVES_PATH)?)
+}
+
 impl SaveState {
     #[must_use]
     pub fn new() -> Self {
