@@ -1,5 +1,6 @@
 use std::{ops::{Add, Div, Mul, Sub}, range::RangeInclusive};
 
+use jiff::{Timestamp, fmt::strtime, tz::TimeZone};
 use vello::{kurbo::{Point, Vec2}, peniko::Color};
 
 use crate::space::{Context, Contexted, Space};
@@ -106,5 +107,9 @@ impl RangeLerp<usize> for RangeInclusive<usize> {
     fn unlerp(self, v:usize) -> f64 {
         (v - self.start) as f64 / (self.last - self.start) as f64
     }
+}
+
+pub fn format_timestamp(timestamp:Timestamp, f:&str) -> strtime::Display<'_> {
+    timestamp.to_zoned_datetime(TimeZone::system()).strftime(f)
 }
 

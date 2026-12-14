@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use macros::make_layout;
 use vello::kurbo::{Point, Rect, Size};
 
-use crate::{game::STYLE, input::MouseInput, save::Metadata, space::{Context, Contexted, Space}, ui::{Draw, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, label::{self, Label, NewLabelArgs}, layout::{Layout, item}}};
+use crate::{game::STYLE, input::MouseInput, save::Metadata, space::{Context, Contexted, Space}, ui::{Draw, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, label::{self, Label, NewLabelArgs}, layout::{Layout, item}}, util::format_timestamp};
 
 pub struct LoadButton<T:Context> {
     layout:Layout<Items<T>>,
@@ -27,6 +27,8 @@ impl<T:Context> HasContext for Items<T> {
 impl<T:Context> LoadButton<T> {
     pub fn new(path:PathBuf, metadata:Metadata) -> Self {
         let Metadata { start_time, save_time } = metadata;
+        let start_time = format_timestamp(start_time, "%Y-%m-%d %R");
+        let save_time = format_timestamp(save_time, "%Y-%m-%d %R");
         let items = Items {
             label: Label::new(NewLabelArgs {
                 text: path.file_name().unwrap().to_string_lossy().to_string(),
@@ -34,7 +36,7 @@ impl<T:Context> LoadButton<T> {
                 center: (false, false)
             }).into(),
             label_info: Label::new(NewLabelArgs {
-                text: format!("Started: {start_time}, last saved: {save_time}"),
+                text: format!("started: {start_time}, last saved: {save_time}"),
                 position: Point::ZERO.wrapped(), style: label::Style { font_size: STYLE.small_font_size, ..STYLE.into() },
                 center: (false, false)
             }).into(),
