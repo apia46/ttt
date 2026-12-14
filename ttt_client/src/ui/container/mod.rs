@@ -1,4 +1,4 @@
-use vello::kurbo::{Point, Rect, Size};
+use vello::kurbo::{Point, Rect, Size, Vec2};
 
 use crate::{input::InputState, render::Renderer, space::{Context, Contexted, Space}, ui::{Draw, DrawOffset, FlowDirection, HasContext, Interact, layout::{Item, Positionable}}};
 
@@ -93,6 +93,17 @@ impl<T:DrawOffset> AsRef<Vec<Item<T>>> for Container<T> {
 impl<T:DrawOffset> AsMut<Vec<Item<T>>> for Container<T> {
     fn as_mut(&mut self) -> &mut Vec<Item<T>> {
         &mut self.items
+    }
+}
+
+impl<T:DrawOffset> Positionable for Container<T> {
+    fn set_origin(&mut self, to:Vec2, renderer:&mut Renderer) -> Option<Contexted<Rect, Self::Ctx>> {
+        let rect = self.get_rect(renderer);
+        if let Some(rect) = rect {
+            let offset = rect.as_ref().origin().to_vec2();
+            self.position = (to - offset).to_point().wrapped();
+            Some(rect)
+        } else { None }
     }
 }
 

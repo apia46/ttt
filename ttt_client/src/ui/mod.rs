@@ -24,6 +24,7 @@ pub struct Style {
     pub accent_decline_color: Color,
     pub font_size: f32,
     pub button_font_size: f32,
+    pub small_font_size: f32,
 }
 
 #[derive(Clone, Copy)]

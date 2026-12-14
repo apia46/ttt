@@ -27,17 +27,26 @@ struct Items<T:Context> {
     #[educe(Default=start_button().into())]
     start_button: item!(SimpleButton<'static, T>),
     #[educe(Default=load_buttons().into())]
-    load_buttons: item!(LoadButtons<T>),
+    load_buttons: item!(MaybeLoadButtons<T>),
 }
 
-type LoadButtons<T> = Result<container!(LoadButton<T>), Label<T>>;
+type MaybeLoadButtons<T> = Result<Layout<LoadButtons<T>>, Label<T>>;
+
+struct LoadButtons<T:Context> {
+    buttons: container!(LoadButton<T>),
+    error: item!(Option<Label<T>>),
+}
 
 impl<T:Context> HasContext for Items<T> {
     type Ctx = T;
 }
 
+impl<T:Context> HasContext for LoadButtons<T> {
+    type Ctx = T;
+}
+
 fn layout<T:Context>() -> Layout<Items<T>> {
-    make_layout!(_:Items<T>, Point::new(50., 50.).wrapped(), horiz(0.) {
+    make_layout!(_:Items<T>, Point::new(50., 50.).wrapped(), horiz(20.) {
         $cont::vert(4.) {
             domain_switch+i,
             board_size_switch+i,
@@ -78,18 +87,28 @@ fn start_button<T:Context>() -> SimpleButton<'static, T> {
 }
 
 #[must_use]
-fn load_buttons<T:Context>() -> LoadButtons<T> {
+fn load_buttons<T:Context>() -> MaybeLoadButtons<T> {
     match save::save_files() {
         Ok(files) => {
-            Ok(Container::new(NewContainerArgs {
-                items: files.into_iter().filter_map(|path| {
-                    let metadata = match save::read_metadata(&path) {
-                        Ok(m) => m,
-                        Err(e) => { println!("{e:?}"); return None }
-                    };
-                    Some(LoadButton::new(path, metadata).into())
-                }).collect(),
-                position: Point::ZERO.wrapped(), flow: FlowDirection::Vertical, spacing: 20.
+
+            let mut errors = 0;
+            let items = LoadButtons {
+                buttons: Container::new(NewContainerArgs {
+                    items: files.into_iter().filter_map(|path|
+                        match save::read_metadata(&path) {
+                            Ok(metadata) => Some(LoadButton::new(path, metadata).into()),
+                            Err(e) => { println!("{e:?}"); errors += 1; None }
+                        }
+                    ).collect(),
+                    position: Point::ZERO.wrapped(), flow: FlowDirection::Vertical, spacing: 20.
+                }),
+                error: (errors > 0).then(|| Label::new(NewLabelArgs {
+                    text: format!("+{errors} illegible save files"), position: Point::ZERO.wrapped(),
+                    style: label::Style { text_color: STYLE.accent_decline_color, font_size: STYLE.small_font_size, ..STYLE.into() }, center: (false, false),
+                })).into(),
+            };
+            Ok(make_layout!(items:LoadButtons<T>, Point::ZERO.wrapped(), vert(10.) {
+                buttons+i, $cont::horiz(0.) { $space(20.), error }
             }))
         },
         Err(e) => Err(Label::new(NewLabelArgs {
@@ -139,7 +158,7 @@ impl<T:Context> StartDialog<T> {
         if self.layout.start_button.mouse_input(input) { Some(Outcome::New) }
         else if let Ok(buttons) = self.layout.load_buttons.as_mut() {
             'buttons: {
-                for button in buttons.as_mut() {
+                for button in buttons.buttons.as_mut() {
                     if button.mouse_input(input) {
                         break 'buttons Some(Outcome::LoadFromFile(button.path()))
                     }

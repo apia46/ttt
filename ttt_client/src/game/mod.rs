@@ -19,6 +19,7 @@ const STYLE:ui::Style = ui::Style {
     accent_decline_color: parse_color!("#854747"),
     font_size: 20.,
     button_font_size: 16.,
+    small_font_size: 14.,
 };
 
 #[derive(Educe)]

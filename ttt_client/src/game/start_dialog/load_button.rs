@@ -35,7 +35,7 @@ impl<T:Context> LoadButton<T> {
             }).into(),
             label_info: Label::new(NewLabelArgs {
                 text: format!("Started: {start_time}, last saved: {save_time}"),
-                position: Point::ZERO.wrapped(), style: label::Style { font_size: 14., ..STYLE.into() },
+                position: Point::ZERO.wrapped(), style: label::Style { font_size: STYLE.small_font_size, ..STYLE.into() },
                 center: (false, false)
             }).into(),
             button: SimpleButton::new(NewSimpleButtonArgs {

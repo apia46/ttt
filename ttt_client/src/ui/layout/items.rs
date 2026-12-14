@@ -57,7 +57,7 @@ impl<T:DrawOffset> DerefMut for Item<T> {
 impl<T:DrawOffset> Positionable for Item<T> {
     fn set_origin(&mut self, to:Vec2, renderer:&mut Renderer) -> Option<Contexted<Rect, T::InnerCtx>> {
         let rect = self.inner.get_rect(renderer);
-            if let Some(rect) = rect {
+        if let Some(rect) = rect {
             let offset = rect.as_ref().origin().to_vec2();
             self.position = to - offset;
             Some(rect.out(self.position))
