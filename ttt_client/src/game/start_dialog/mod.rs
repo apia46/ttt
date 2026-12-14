@@ -82,7 +82,13 @@ fn load_buttons<T:Context>() -> LoadButtons<T> {
     match save::save_files() {
         Ok(files) => {
             Ok(Container::new(NewContainerArgs {
-                items: files.into_iter().map(|path| LoadButton::new(path).into()).collect(),
+                items: files.into_iter().filter_map(|path| {
+                    let metadata = match save::read_metadata(&path) {
+                        Ok(m) => m,
+                        Err(e) => { println!("{e:?}"); return None }
+                    };
+                    Some(LoadButton::new(path, metadata).into())
+                }).collect(),
                 position: Point::ZERO.wrapped(), flow: FlowDirection::Vertical, spacing: 20.
             }))
         },

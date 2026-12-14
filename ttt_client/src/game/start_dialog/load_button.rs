@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use macros::make_layout;
 use vello::kurbo::{Point, Rect, Size};
 
-use crate::{game::STYLE, input::MouseInput, space::{Context, Contexted, Space}, ui::{Draw, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, label::{Label, NewLabelArgs}, layout::{Layout, item}}};
+use crate::{game::STYLE, input::MouseInput, save::Metadata, space::{Context, Contexted, Space}, ui::{Draw, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, label::{self, Label, NewLabelArgs}, layout::{Layout, item}}};
 
 pub struct LoadButton<T:Context> {
     layout:Layout<Items<T>>,
@@ -12,6 +12,7 @@ pub struct LoadButton<T:Context> {
 
 pub struct Items<T:Context> {
     label: item!(Label<T>),
+    label_info: item!(Label<T>),
     button: item!(SimpleButton<'static, T>),
 }
 
@@ -24,11 +25,17 @@ impl<T:Context> HasContext for Items<T> {
 }
 
 impl<T:Context> LoadButton<T> {
-    pub fn new(path:PathBuf) -> Self {
+    pub fn new(path:PathBuf, metadata:Metadata) -> Self {
+        let Metadata { start_time, save_time } = metadata;
         let items = Items {
             label: Label::new(NewLabelArgs {
-                text: path.to_string_lossy().to_string(),
+                text: path.file_name().unwrap().to_string_lossy().to_string(),
                 position: Point::ZERO.wrapped(), style: STYLE.into(),
+                center: (false, false)
+            }).into(),
+            label_info: Label::new(NewLabelArgs {
+                text: format!("Started: {start_time}, last saved: {save_time}"),
+                position: Point::ZERO.wrapped(), style: label::Style { font_size: 14., ..STYLE.into() },
                 center: (false, false)
             }).into(),
             button: SimpleButton::new(NewSimpleButtonArgs {
@@ -38,7 +45,8 @@ impl<T:Context> LoadButton<T> {
         };
         LoadButton {
             layout: make_layout!(items:Items<T>, Point::new(0., 0.).wrapped(), horiz(20.) {
-                label, button+i
+                $cont::vert(4.) { label, label_info },
+                button+i
             }),
             path
         }

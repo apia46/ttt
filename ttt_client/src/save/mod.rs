@@ -1,7 +1,9 @@
-use std::{fs::File, io::Write, path::PathBuf, sync::LazyLock, time::{Duration, Instant}};
+use std::{fs::File, io::{Read, Write}, path::{Path, PathBuf}, sync::LazyLock, time::{Duration, Instant}};
 
 use directories::ProjectDirs;
 use jiff::Timestamp;
+use num_enum::{IntoPrimitive, TryFromPrimitive};
+use serde::{Deserialize, Serialize};
 
 use crate::game::PlayState;
 
@@ -19,6 +21,7 @@ pub struct SaveState {
     save_path: PathBuf,
     session_started: Instant,
     previous_autosave: Duration,
+    start_time: Timestamp,
 }
 
 impl SaveState {
@@ -26,33 +29,78 @@ impl SaveState {
     pub fn new() -> Self {
         let mut save_path = SAVES_PATH.clone();
         save_path.push(Timestamp::now().round((jiff::Unit::Second, 1)).unwrap().to_string() + ".ttt");
-        SaveState { save_path, session_started: Instant::now(), previous_autosave: Duration::default() }
+        SaveState { save_path, session_started: Instant::now(), previous_autosave: Duration::default(), start_time: Timestamp::now() }
     }
 
-    #[must_use]
-    pub fn from_path(save_path:PathBuf) -> Self {
-        SaveState { save_path, session_started: Instant::now(), previous_autosave: Duration::default() }
-    }
-
-    pub fn process(&mut self, state:&PlayState) {
+    pub fn process(&mut self, play_state:&PlayState) {
         if crate::app::tick(&self.session_started, &mut self.previous_autosave, &AUTOSAVE_INTERVAL).is_some() {
-            if let Err(e) = self.save(state) { println!("{e:?}"); }
+            if let Err(e) = self.save(play_state) { println!("{e:?}"); }
         }
     }
 
     #[must_use]
-    pub fn save(&self, state:&PlayState) -> anyhow::Result<()> {
-        let bytes = postcard::to_stdvec(state)?;
+    pub fn save(&self, state:&PlayState,) -> anyhow::Result<()> {
         let mut file = File::create(&self.save_path)?;
-        file.write(&bytes)?;
+        let metadata = Metadata {
+            start_time: self.start_time,
+            save_time: Timestamp::now(),
+        };
+        file.write(&[SaveFormat::V0_1_0.into()])?;
+        let metadata = postcard::to_stdvec(&metadata)?;
+        file.write(&(metadata.len() as u32).to_le_bytes())?;
+        file.write(&metadata)?;
+        let state = postcard::to_stdvec(state)?;
+        file.write(&state)?;
         Ok(())
+    }
+}
+
+#[derive(Serialize, Deserialize, IntoPrimitive, TryFromPrimitive)]
+#[repr(u8)]
+pub enum SaveFormat { V0_1_0 }
+
+#[derive(Serialize, Deserialize)]
+pub struct Metadata {
+    pub start_time: Timestamp,
+    pub save_time: Timestamp,
+}
+
+#[must_use]
+pub fn read_metadata(path:&Path) -> anyhow::Result<Metadata> {
+    Ok(metadata(path)?.1)
+}
+
+#[must_use]
+fn metadata(path:&Path) -> anyhow::Result<(SaveFormat, Metadata, File)> {
+    let mut file = File::open(path)?;
+    let mut save_format = [0; 1];
+    file.read_exact(&mut save_format)?;
+    let save_format = SaveFormat::try_from_primitive(save_format[0])?;
+    match save_format {
+        SaveFormat::V0_1_0 => {
+            let mut metadata_len = [0; 4];
+            file.read_exact(&mut metadata_len)?;
+            let mut metadata = vec![0; u32::from_le_bytes(metadata_len) as usize];
+            file.read_exact(&mut metadata)?;
+            let metadata = postcard::from_bytes(&metadata)?;
+            Ok((save_format, metadata, file))
+        }
     }
 }
 
 #[must_use]
 pub fn load(save_path:PathBuf) -> anyhow::Result<(PlayState, SaveState)> {
-    let bytes = std::fs::read(&save_path)?;
-    Ok((postcard::from_bytes(&bytes)?, SaveState::from_path(save_path)))
+    let (save_format, metadata, mut file) = metadata(&save_path)?;
+    match save_format {
+        SaveFormat::V0_1_0 => {
+            let mut state = vec![];
+            file.read_to_end(&mut state)?;
+            Ok((postcard::from_bytes(&state)?, SaveState {
+                save_path, session_started: Instant::now(),
+                previous_autosave: Duration::default(), start_time: metadata.start_time
+            }))
+        }
+    }
 }
 
 #[must_use]

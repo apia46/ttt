@@ -1,4 +1,4 @@
-use std::ops::{Add, AddAssign, Index, IndexMut, Mul};
+use std::ops::{Add, AddAssign, Index, IndexMut};
 
 use serde::{Deserialize, Serialize};
 
@@ -81,6 +81,7 @@ impl<T> IndexMut<Direction> for [T; 9] {
 cfg_select! {
     feature = "client" => {
         use kurbo::Vec2;
+        use std::ops::Mul;
         impl Mul<f64> for Direction {
             type Output = Vec2;
             fn mul(self, rhs: f64) -> Self::Output {
