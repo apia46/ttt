@@ -28,11 +28,37 @@ pub fn open_saves_directory() -> anyhow::Result<()> {
     Ok(open::that_detached(&*SAVES_PATH)?)
 }
 
+fn new_save_path() -> PathBuf {
+    let mut save_path = SAVES_PATH.clone();
+    match save_files() {
+        Ok(paths) => {
+            let mut number = 0_usize;
+            for path in paths {
+                dbg!(&path);
+                if let Some(name) = path.file_prefix().and_then(|s| s.to_str()) {
+                    let Some((a, b)) = name.split_at_checked(4) else { continue };
+                    dbg!(a, b);
+                    if a != "game" { continue }
+                    let Ok(compare_number) : Result<usize, _> = b.parse() else { continue };
+                    number = number.max(compare_number);
+                }
+            }
+            number += 1;
+            save_path.push(&format!("game{number}.ttt"));
+        },
+        Err(e) => {
+            println!("{e:?}");
+            save_path.push("game1.ttt");
+        }
+    }
+    save_path
+    
+}
+
 impl SaveState {
     #[must_use]
     pub fn new() -> Self {
-        let mut save_path = SAVES_PATH.clone();
-        save_path.push(Timestamp::now().round((jiff::Unit::Second, 1)).unwrap().to_string() + ".ttt");
+        let save_path = new_save_path();
         SaveState { save_path, session_started: Instant::now(), previous_autosave: Duration::default(), start_time: Timestamp::now() }
     }
 
