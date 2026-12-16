@@ -125,6 +125,7 @@ struct Container {
     flow: ContainerFlow,
     spacing: Expr,
     contents: Punctuated<LayoutPart, Token![,]>,
+    minimum_size: Option<Expr>,
 }
 
 enum ContainerFlow { Vertical, Horizontal }
@@ -146,22 +147,32 @@ impl Parse for Container {
             "horiz" => ContainerFlow::Horizontal,
             _ => return Err(input.error("expected container flow (`vert` or `horiz`)")),
         };
-        let spacing;
-        parenthesized!(spacing in input);
-        let spacing = spacing.parse()?;
+        let paren;
+        parenthesized!(paren in input);
+        let spacing = paren.parse()?;
+        let minimum_size = if paren.peek(Token![,]) {
+            let _:Token![,] = paren.parse()?;
+            let name:Ident = paren.parse()?;
+            if name != "min" { return Err(input.error("expected `min`")) }
+            let _:Token![:] = paren.parse()?;
+            Some(paren.parse()?)
+        } else { None };
         let contents;
         braced!(contents in input);
         let contents = contents.parse_terminated(LayoutPart::parse, Token![,])?;
-        Ok(Container { flow, spacing, contents })
+        Ok(Container { flow, spacing, contents, minimum_size })
     }
 }
 
 impl Container {
     fn to_tokens(&self, context:&Context, state:&mut State) -> TokenStream {
-        let Container { flow, spacing, contents } = self;
+        let Container { flow, spacing, contents, minimum_size } = self;
         let contents:Punctuated<TokenStream, Token![,]> = contents.iter().map(|p| p.to_tokens(context, state)).collect();
+        let minimum_size = if let Some(size) = minimum_size { quote!(#size) } else {
+            quote! { crate::space::Space::wrapped(Default::default()) }
+        };
         quote! {
-            crate::ui::layout::Container::new(#flow, #spacing, vec![#contents])
+            crate::ui::layout::Container::new(#flow, #spacing, vec![#contents], #minimum_size)
         }
     }
 }

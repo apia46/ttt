@@ -49,7 +49,7 @@ impl<T:Context> HasContext for LoadButtons<T> {
 
 fn layout<T:Context>() -> Layout<Items<T>> {
     make_layout!(_:Items<T>, Point::new(50., 50.).wrapped(), horiz(20.) {
-        $cont::vert(4.) {
+        $cont::vert(4., min: Size::new(300., 0.).wrapped()) {
             domain_switch+i,
             board_size_switch+i,
             fixed_board_size+i,

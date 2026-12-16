@@ -52,12 +52,13 @@ pub struct Container<T:HasContext> {
     spacing: f64,
     contents: Vec<LayoutPart<T>>,
     rect: Option<Contexted<Rect, T::Ctx>>,
+    minimum_size: Contexted<Size, T::Ctx>,
 }
 
 impl<T:HasContext> Container<T> {
-    pub fn new(flow:FlowDirection, spacing:f64, contents:Vec<LayoutPart<T>>) -> Self {
+    pub fn new(flow:FlowDirection, spacing:f64, contents:Vec<LayoutPart<T>>, minimum_size:Contexted<Size, T::Ctx>) -> Self {
         Container {
-            flow, spacing, contents, rect: None
+            flow, spacing, contents, rect: None, minimum_size
         }
     }
 }
@@ -95,7 +96,7 @@ impl<T:HasContext> LayoutPart<T> {
 
 impl<T:HasContext> Container<T> {
     fn update_positioning(&mut self, items:&mut T, renderer:&mut Renderer, mut offset:Vec2) -> Option<Contexted<Rect, T::Ctx>> {
-        let mut rect = Rect::from_origin_size(offset.to_point(), Size::ZERO).wrapped();
+        let mut rect = Contexted::from_origin_size(offset.to_point().wrapped(), self.minimum_size);
         for part in &mut self.contents {
             let part_shape = part.update_positioning(items, renderer, offset);
             let spacing = match part_shape {
