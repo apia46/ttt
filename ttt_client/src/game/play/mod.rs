@@ -5,7 +5,7 @@ use vello_common::color::HueDirection;
 
 use ttt_core::{Player, Value, Direction, Position};
 
-use crate::board::{BoardState, position::PositionExtend};
+use crate::{board::{BoardState, position::PositionExtend}, game::play::undo::UndoState};
 use crate::game::STYLE;
 use crate::input::{InputState, MouseInput};
 use crate::render::{Renderer, draw};
@@ -18,7 +18,6 @@ mod end;
 mod undo;
 
 use domain::Domain;
-use undo::Undo;
 pub use end::EndState;
 use macros::{make_layout, parse_color};
 
@@ -36,7 +35,7 @@ pub fn color(player:Option<Player>) -> Color {
 pub struct PlayState {
     pub board: BoardState,
     pub turn: Player,
-    undo_stack: Vec<Undo>,
+    undo_state: UndoState,
     domain: Domain,
     state: PlayStateState,
     expand_denied: bool,
@@ -104,7 +103,7 @@ impl PlayState {
             let domain = if seperate_domains { Domain::Seperate(domain_pos.clone(), domain_pos) } else { Domain::Shared(domain_pos) };
             PlayState {
                 board,
-                undo_stack: vec![],
+                undo_state: UndoState::default(),
                 turn: Player::X,
                 domain,
                 state: PlayStateState::Play,
@@ -118,7 +117,7 @@ impl PlayState {
             board.board.expand_or_create();
             PlayState {
                 board,
-                undo_stack: vec![],
+                undo_state: UndoState::default(),
                 turn: Player::X,
                 domain,
                 state: PlayStateState::Play,
@@ -136,7 +135,7 @@ impl PlayState {
     }
 
     fn try_undo(&mut self) {
-        let Some(undo) = self.undo_stack.pop() else { return };
+        let Some(undo) = self.undo_state.undo_stack.pop() else { return };
         undo.apply(self);
     }
 
@@ -196,7 +195,7 @@ impl PlayState {
             PlayStateState::Play
         };
         let previous_state = std::mem::replace(&mut self.state, new_state);
-        self.undo_stack.push(Undo::new(position.clone(), previous_domain, previous_state));
+        self.undo_state.turn_passed(position.clone(), previous_domain, previous_state);
     }
 
     pub fn expand_prompt_resolved(&mut self, position:Position, expand:bool) {
@@ -340,7 +339,7 @@ impl PlayState {
     }
 
     pub fn turns(&self) -> usize {
-        self.undo_stack.len()
+        self.undo_state.undo_stack.len()
     }
 }
 
