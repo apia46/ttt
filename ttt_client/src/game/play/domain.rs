@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use ttt_core::{Position, Player};
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone)]
 pub enum Domain {
     Shared(Position),
     Seperate(Position, Position),

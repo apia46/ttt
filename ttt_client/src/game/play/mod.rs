@@ -5,7 +5,7 @@ use vello_common::color::HueDirection;
 
 use ttt_core::{Player, Value, Direction, Position};
 
-use crate::board::{BoardState, LayerState, position::PositionExtend};
+use crate::board::{BoardState, position::PositionExtend};
 use crate::game::STYLE;
 use crate::input::{InputState, MouseInput};
 use crate::render::{Renderer, draw};
@@ -15,8 +15,10 @@ use crate::window::Window;
 
 mod domain;
 mod end;
+mod undo;
 
 use domain::Domain;
+use undo::Undo;
 pub use end::EndState;
 use macros::{make_layout, parse_color};
 
@@ -34,7 +36,7 @@ pub fn color(player:Option<Player>) -> Color {
 pub struct PlayState {
     pub board: BoardState,
     pub turn: Player,
-    pub turns: usize,
+    undo_stack: Vec<Undo>,
     domain: Domain,
     state: PlayStateState,
     expand_denied: bool,
@@ -45,12 +47,16 @@ pub struct PlayState {
 #[derive(Educe)]
 #[educe(Default)]
 pub struct BottomRightButtons<T:Context> {
-    #[educe(Default=home_button().into())]
+    #[educe(Default=br_button("Home", 40.).into())]
     home_button:item!(SimpleButton<'static, T>),
-    #[educe(Default=save_button().into())]
+    #[educe(Default=br_button("Undo", 40.).into())]
+    undo_button:item!(SimpleButton<'static, T>),
+    #[educe(Default=br_button("Save", 40.).into())]
     save_button:item!(SimpleButton<'static, T>),
-    #[educe(Default=save_and_exit_button().into())]
+    #[educe(Default=br_button("Save & Exit", 100.).into())]
     save_and_exit_button:item!(SimpleButton<'static, T>),
+    #[educe(Default=br_button("Exit", 40.).into())]
+    exit_button:item!(SimpleButton<'static, T>),
 }
 
 impl<T:Context> HasContext for BottomRightButtons<T> {
@@ -72,34 +78,18 @@ pub struct ExpandPrompt {
 }
 
 #[must_use]
-fn home_button<T:Context>() -> SimpleButton<'static, T> {
-    SimpleButton::new(NewSimpleButtonArgs {
-        rect: Contexted::from_center_size(Point::ZERO.wrapped(), Size::new(40., 40.).wrapped()),
-        text: "Home", style: STYLE.into(), disabled: false,
-    })
-}
-
-#[must_use]
-fn save_button<T:Context>() -> SimpleButton<'static, T> {
-    SimpleButton::new(NewSimpleButtonArgs {
-        rect: Contexted::from_center_size(Point::ZERO.wrapped(), Size::new(40., 40.).wrapped()),
-        text: "Save", style: STYLE.into(), disabled: false,
-    })
-}
-
-#[must_use]
-fn save_and_exit_button<T:Context>() -> SimpleButton<'static, T> {
-    SimpleButton::new(NewSimpleButtonArgs {
-        rect: Contexted::from_center_size(Point::ZERO.wrapped(), Size::new(100., 40.).wrapped()),
-        text: "Save & Exit", style: STYLE.into(), disabled: false,
-    })
-}
-
-#[must_use]
 fn layout<T:Context>() -> Anchor<Layout<BottomRightButtons<(T, OffsetContext)>>, BottomRight> {
     Anchor::new(make_layout!(_:BottomRightButtons<(T, OffsetContext)>, Point::ZERO.wrapped(), horiz(10.) {
-        save_and_exit_button+i, save_button+i, home_button+i,
+        exit_button+i, save_and_exit_button+i, save_button+i, undo_button+i, home_button+i,
     }), Point::new(-10., -10.).wrapped())
+}
+
+#[must_use]
+fn br_button<T:Context>(text:&'static str, width: f64) -> SimpleButton<'static, T> {
+    SimpleButton::new(NewSimpleButtonArgs {
+        rect: Contexted::from_center_size(Point::ZERO.wrapped(), Size::new(width, 40.).wrapped()),
+        text: text, style: STYLE.into(), disabled: false,
+    })
 }
 
 pub enum Outcome { Save, SaveAndExit, GameEnd }
@@ -114,7 +104,7 @@ impl PlayState {
             let domain = if seperate_domains { Domain::Seperate(domain_pos.clone(), domain_pos) } else { Domain::Shared(domain_pos) };
             PlayState {
                 board,
-                turns: 0,
+                undo_stack: vec![],
                 turn: Player::X,
                 domain,
                 state: PlayStateState::Play,
@@ -128,7 +118,7 @@ impl PlayState {
             board.board.expand_or_create();
             PlayState {
                 board,
-                turns: 0,
+                undo_stack: vec![],
                 turn: Player::X,
                 domain,
                 state: PlayStateState::Play,
@@ -145,6 +135,11 @@ impl PlayState {
         }
     }
 
+    fn try_undo(&mut self) {
+        let Some(undo) = self.undo_stack.pop() else { return };
+        undo.apply(self);
+    }
+
     #[must_use]
     pub fn get_domain(&self, player:Player) -> &Position {
         self.domain.current(player)
@@ -155,14 +150,12 @@ impl PlayState {
         let layer = position.get_layer_mut(&mut self.board.board, true);
         if !(layer.value == Value::Empty && position.within(&self.domain.current(self.turn)) && !filled) { return }
         layer.value = self.turn.to_value();
-        self.turns += 1;
         // update values
         let mut pos_curr = position.out_one().unwrap();
-        let mut layer_curr:&mut LayerState;
         let mut max_layer_won = 0;
         let mut max_layer_filled = 0;
         loop {
-            layer_curr = pos_curr.get_layer_mut(&mut self.board.board, false);
+            let layer_curr = pos_curr.get_layer_mut(&mut self.board.board, false);
             if let Some(value) = layer_curr.update_value_from_content() {
                 if value == self.turn.to_value() { max_layer_won += 1; }
                 if value.is_full() {
@@ -183,7 +176,8 @@ impl PlayState {
         // the t4: the game ends
         // if you filled more layers than you won...
         // what should happen?
-        self.state = if max_layer_filled > max_layer_won && max_layer_filled == self.board.layers {
+        let previous_domain = self.domain.clone();
+        let new_state = if max_layer_filled > max_layer_won && max_layer_filled == self.board.layers {
             // tie
             PlayStateState::End(EndState::new(None))
         } else if max_layer_won == self.board.layers {
@@ -201,6 +195,8 @@ impl PlayState {
             self.set_domain(position.without(position.depth()-max_layer_won-2).unwrap());
             PlayStateState::Play
         };
+        let previous_state = std::mem::replace(&mut self.state, new_state);
+        self.undo_stack.push(Undo::new(position.clone(), previous_domain, previous_state));
     }
 
     pub fn expand_prompt_resolved(&mut self, position:Position, expand:bool) {
@@ -241,8 +237,10 @@ impl PlayState {
     #[must_use]
     pub fn mouse_input(&mut self, input_state:&InputState, input:&mut MouseInput, window:&Window, camera:&mut Camera) -> Option<Outcome> {
         if self.bottom_right_buttons.home_button.mouse_input(input) { camera.home(window); }
+        if self.bottom_right_buttons.undo_button.mouse_input(input) { self.try_undo(); }
         if self.bottom_right_buttons.save_button.mouse_input(input) { return Some(Outcome::Save) }
         if self.bottom_right_buttons.save_and_exit_button.mouse_input(input) { return Some(Outcome::SaveAndExit) }
+        if self.bottom_right_buttons.exit_button.mouse_input(input) { return Some(Outcome::GameEnd) }
         match self.state {
             PlayStateState::Play => {
                 if input.consume_lclick() {
@@ -339,6 +337,10 @@ impl PlayState {
 
     pub fn expand_denied(&self) -> bool {
         self.expand_denied
+    }
+
+    pub fn turns(&self) -> usize {
+        self.undo_stack.len()
     }
 }
 

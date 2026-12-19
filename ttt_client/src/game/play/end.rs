@@ -7,20 +7,20 @@ use crate::{game::STYLE, input::{InputState, MouseInput}, render::{Renderer, dra
 #[derive(Serialize, Deserialize)]
 pub struct EndState {
     winner: Option<Player>,
-    #[serde(skip)] #[serde(default="restart_button")]
-    restart_button: SimpleButton<'static, ScreenAnchorContext<BottomMiddle>>,
+    #[serde(skip)] #[serde(default="exit_button")]
+    exit_button: SimpleButton<'static, ScreenAnchorContext<BottomMiddle>>,
 }
 
-fn restart_button() -> SimpleButton<'static, ScreenAnchorContext<BottomMiddle>> {
+fn exit_button() -> SimpleButton<'static, ScreenAnchorContext<BottomMiddle>> {
     SimpleButton::new(NewSimpleButtonArgs {
-        rect: ScreenAnchor::from_center_size(Point::new(0., -50.).wrapped(), Size::new(100., 50.).wrapped()),
-        text: "Restart", style: STYLE.into(), disabled: false,
+        rect: ScreenAnchor::from_center_size(Point::new(0., -50.).wrapped(), Size::new(80., 50.).wrapped()),
+        text: "Exit", style: STYLE.into(), disabled: false,
     })
 }
 
 impl EndState {
     pub fn new(winner:Option<Player>) -> Self {
-        EndState { winner, restart_button: restart_button() }
+        EndState { winner, exit_button: exit_button() }
     }
 
     pub fn draw(&mut self, renderer:&mut Renderer, camera:&Camera, window:&Window) {
@@ -32,16 +32,16 @@ impl EndState {
         renderer.draw_text_immediate(World::<Point>::new(0., -470.), draw::BuildTextArgs {
             text, font_size: 70., color: crate::game::play::color(self.winner), center: (true, true)
         }, &camera);
-        self.restart_button.draw(renderer, window);
+        self.exit_button.draw(renderer, window);
     }
 
     pub fn mouse_moved(&mut self, input_state:&InputState, window:&Window) {
-        self.restart_button.mouse_moved(input_state, window);
+        self.exit_button.mouse_moved(input_state, window);
     }
 
-    /// returns true if the game restarted
+    /// returns true if the game exited
     pub fn mouse_input(&mut self, input:&mut MouseInput) -> bool {
-        self.restart_button.mouse_input(input)
+        self.exit_button.mouse_input(input)
     }
 }
 

@@ -76,7 +76,7 @@ impl SaveState {
             save_time: Timestamp::now(),
             layers: state.board.layers,
             dynamic_board_size: state.expand_denied(),
-            turns: state.turns,
+            turns: state.turns(),
         };
         file.write(&[SaveFormat::V0_1_0.into()])?;
         let metadata = postcard::to_stdvec(&metadata)?;

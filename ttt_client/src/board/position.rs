@@ -3,6 +3,7 @@ use ttt_core::{Direction, Position, PositionSpecificity};
 
 use crate::{board::{LayerContent, LayerState}, space::{World, Space}};
 
+#[allow(unused)]
 pub trait PositionExtend {
     /// returns a vec of directions, and then the resulting layer from that direction,
     /// so if its like [(d1, l1), (d2, l2)], then board[d1] = l1; l1[d2] = l2
