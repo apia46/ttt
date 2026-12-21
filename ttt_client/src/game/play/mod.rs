@@ -143,7 +143,7 @@ impl PlayState {
         if let Some(true) = self.timer.as_mut().map(|t| t.process(self.turn, delta_time)) {
             self.state = PlayStateState::End(EndState::new(Some(self.turn.other())))
         }
-        self.top_widget.process(delta_time.as_secs_f64());
+        self.top_widget.process(delta_time.as_secs_f64(), self.timer.as_ref());
     }
 
     fn next_player(&mut self) {
@@ -339,11 +339,7 @@ impl PlayState {
             }
         }
         match self.state {
-            PlayStateState::Play => {
-                if let Some(timer) = &mut self.timer {
-                    timer.draw(self.turn, renderer);
-                }
-            },
+            PlayStateState::Play => {},
             PlayStateState::ExpandPrompt(ref mut prompt) => {
                 prompt.popup.draw(renderer, window);
             },

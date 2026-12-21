@@ -1,17 +1,15 @@
 use std::time::Duration;
 
-use macros::parse_color;
 use serde::{Deserialize, Serialize};
 use ttt_core::Player;
-use vello::kurbo::Point;
 
-use crate::{render::{Renderer, draw}, space::Space, util};
+use crate::util;
 
 #[derive(Serialize, Deserialize)]
 pub struct Timer {
     total: Duration,
-    pub remaining_x: Duration,
-    pub remaining_o: Duration,
+    remaining_x: Duration,
+    remaining_o: Duration,
 }
 
 impl Timer {
@@ -21,20 +19,25 @@ impl Timer {
         }
     }
 
-    pub fn draw(&mut self, player:Player, renderer:&mut Renderer) {
-        let time = match player { Player::X => self.remaining_x, Player::O => self.remaining_o };
-        let text = if time.as_secs() < 60 { util::format_secs_millis(time) } else { util::format_mins_secs(time) };
-        renderer.draw_text_immediate(Point::new(20., 50.).to_screen(), draw::BuildTextArgs {
-            text: &text, font_size: 20., color: parse_color!("#ffffff"), center: (false, false)
-        }, ());
-    }
-
     // returns true on out of time
     pub fn process(&mut self, player:Player, delta_time:Duration) -> bool {
         let time = match player { Player::X => &mut self.remaining_x, Player::O => &mut self.remaining_o };
         if let Some(t) = time.checked_sub(delta_time) {
             *time = t; false
         } else { true }
+    }
+
+    pub fn remaining(&self, player:Player) -> Duration {
+        match player { Player::X => self.remaining_x, Player::O => self.remaining_o }
+    }
+
+    pub fn remaining_str(&self, player:Player) -> String {
+        let time = self.remaining(player);
+        if time.as_secs() < 60 { util::format_secs_millis(time) } else { util::format_mins_secs(time) }
+    }
+
+    pub fn remaining_fract(&self, player:Player) -> f64 {
+        self.remaining(player).as_secs_f64() / self.total.as_secs_f64()
     }
 }
 

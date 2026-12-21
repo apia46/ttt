@@ -6,9 +6,9 @@ use crate::{render::{Renderer, draw::{self, TextLayout}}, space::{Context, Conte
 pub struct Label<T:Context> {
     pub text: String,
     pub position: Contexted<Point, T>,
-    pub style: Style,
+    style: Style,
     pub center: (bool, bool),
-    displayed: Option<(TextLayout, String)>,
+    displayed: Option<(TextLayout, String, bool)>,
 }
 
 pub struct NewLabelArgs<T:Context> {
@@ -38,12 +38,12 @@ impl<T:Context> Label<T> {
     }
 
     pub fn width(&self) -> f64 {
-        self.displayed.as_ref().map_or_default(|(l, _)| l.width() as f64)
+        self.displayed.as_ref().map_or_default(|(l, _, _)| l.width() as f64)
     }
 
     fn update_layout(&mut self, renderer:&mut Renderer) -> &mut TextLayout {
         match self.displayed {
-            Some((ref mut layout, ref mut text)) => {
+            Some((ref mut layout, ref mut text, true)) => {
                 if *text != self.text {
                     *text = self.text.clone();
                     *layout = renderer.build_text(draw::BuildTextArgs {
@@ -52,12 +52,23 @@ impl<T:Context> Label<T> {
                 }
                 layout
             },
-            None => {
+            _ => {
                 let layout = renderer.build_text(draw::BuildTextArgs {
                     text: &self.text, font_size: self.style.font_size, color: self.style.text_color, center: self.center
                 });
-                &mut self.displayed.insert((layout, self.text.clone())).0
+                &mut self.displayed.insert((layout, self.text.clone(), true)).0
             }
+        }
+    }
+
+    fn invalidate(&mut self) {
+        self.displayed.as_mut().map(|t| t.2 = false);
+    }
+
+    pub fn set_text_color(&mut self, color:Color) {
+        if self.style.text_color != color {
+            self.style.text_color = color;
+            self.invalidate();
         }
     }
 }

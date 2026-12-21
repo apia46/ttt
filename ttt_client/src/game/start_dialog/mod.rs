@@ -27,7 +27,6 @@ struct Items<T:Context> {
     fixed_board_size: item!(Option<SimpleSlider<T>>),
     #[educe(Default=timer_switch().into())]
     timer_switch: item!(LabelledSwitch<T>),
-    #[educe(Default=None.into())]
     timer_settings: item!(MaybeTimerSettings<T>),
     #[educe(Default=start_button().into())]
     start_button: item!(SimpleButton<'static, T>),
