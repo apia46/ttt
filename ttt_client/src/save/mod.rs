@@ -34,10 +34,8 @@ fn new_save_path() -> PathBuf {
         Ok(paths) => {
             let mut number = 0_usize;
             for path in paths {
-                dbg!(&path);
                 if let Some(name) = path.file_prefix().and_then(|s| s.to_str()) {
                     let Some((a, b)) = name.split_at_checked(4) else { continue };
-                    dbg!(a, b);
                     if a != "game" { continue }
                     let Ok(compare_number) : Result<usize, _> = b.parse() else { continue };
                     number = number.max(compare_number);

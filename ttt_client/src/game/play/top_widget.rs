@@ -80,7 +80,6 @@ impl<T:Context> TopWidget<T> {
                     let alpha = if turn_indicator.is_turn { 1.0 } else { 0.5 };
                     let color = if timer.remaining(player) < Duration::from_secs(10) { parse_color!("#ff0066") } else { STYLE.text_color };
                     label.set_text_color(color.with_alpha(alpha));
-                    dbg!(label);
                 }
             }
     }
