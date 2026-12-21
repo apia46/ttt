@@ -67,7 +67,10 @@ impl GameState {
                     },
                     Some(Outcome::LoadFromFile(file)) => {
                         match save::load(file.into()) {
-                            Ok((play_state, save_state)) => { *self = GameState::Play(play_state, save_state); },
+                            Ok((mut play_state, save_state)) => {
+                                play_state.update();
+                                *self = GameState::Play(play_state, save_state);
+                            },
                             Err(e) => { println!("{e:?}"); }
                         }
                     },

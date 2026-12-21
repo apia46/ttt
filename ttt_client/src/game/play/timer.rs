@@ -10,8 +10,8 @@ use crate::{render::{Renderer, draw}, space::Space, util};
 #[derive(Serialize, Deserialize)]
 pub struct Timer {
     total: Duration,
-    remaining_x: Duration,
-    remaining_o: Duration,
+    pub remaining_x: Duration,
+    pub remaining_o: Duration,
 }
 
 impl Timer {

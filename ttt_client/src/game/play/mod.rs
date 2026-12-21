@@ -7,11 +7,11 @@ use vello_common::color::HueDirection;
 
 use ttt_core::{Player, Value, Direction, Position};
 
-use crate::{board::{BoardState, position::PositionExtend}, game::{play::{timer::Timer, undo::UndoState}, start_dialog::StartDialog}};
+use crate::{board::{BoardState, position::PositionExtend}, game::{play::{timer::Timer, top_widget::TopWidget, undo::UndoState}, start_dialog::StartDialog}, space::anchor::TopMiddle};
 use crate::game::STYLE;
 use crate::input::{InputState, MouseInput};
 use crate::render::{Renderer, draw};
-use crate::space::{Camera, Context, Contexted, Screen, Space, World, anchor::{BottomMiddle, BottomRight, ScreenAnchor, ScreenAnchorContext}, offset::OffsetContext};
+use crate::space::{Camera, Context, Contexted, Space, World, anchor::{BottomMiddle, BottomRight, ScreenAnchor, ScreenAnchorContext}, offset::OffsetContext};
 use crate::ui::{Draw, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, layout::{Layout, anchor::Anchor, item}, popup::choice::{self, ChoicePopup, NewChoicePopupArgs}};
 use crate::window::Window;
 
@@ -19,10 +19,12 @@ mod domain;
 mod end;
 mod undo;
 mod timer;
+mod top_widget;
 
 use domain::Domain;
 pub use end::EndState;
-use macros::{make_layout, parse_color};
+use macros::{make_layout};
+use macros::parse_color;
 
 #[must_use]
 pub fn color(player:Option<Player>) -> Color {
@@ -43,7 +45,9 @@ pub struct PlayState {
     domain: Domain,
     state: PlayStateState,
     expand_denied: bool,
-    #[serde(skip, default="layout")]
+    #[serde(skip, default="top_widget")]
+    top_widget: Anchor<Layout<TopWidget<(ScreenAnchorContext<TopMiddle>, OffsetContext)>>, TopMiddle>,
+    #[serde(skip, default="bottom_right_buttons")]
     bottom_right_buttons: Anchor<Layout<BottomRightButtons<(ScreenAnchorContext<BottomRight>, OffsetContext)>>, BottomRight>,
 }
 
@@ -51,15 +55,15 @@ pub struct PlayState {
 #[educe(Default)]
 pub struct BottomRightButtons<T:Context> {
     #[educe(Default=br_button("Home", 40.).into())]
-    home_button:item!(SimpleButton<'static, T>),
+    home_button: item!(SimpleButton<'static, T>),
     #[educe(Default=br_button("Undo", 40.).into())]
-    undo_button:item!(SimpleButton<'static, T>),
+    undo_button: item!(SimpleButton<'static, T>),
     #[educe(Default=br_button("Save", 40.).into())]
-    save_button:item!(SimpleButton<'static, T>),
+    save_button: item!(SimpleButton<'static, T>),
     #[educe(Default=br_button("Save & Exit", 100.).into())]
-    save_and_exit_button:item!(SimpleButton<'static, T>),
+    save_and_exit_button: item!(SimpleButton<'static, T>),
     #[educe(Default=br_button("Exit", 40.).into())]
-    exit_button:item!(SimpleButton<'static, T>),
+    exit_button: item!(SimpleButton<'static, T>),
 }
 
 impl<T:Context> HasContext for BottomRightButtons<T> {
@@ -81,7 +85,12 @@ pub struct ExpandPrompt {
 }
 
 #[must_use]
-fn layout<T:Context>() -> Anchor<Layout<BottomRightButtons<(T, OffsetContext)>>, BottomRight> {
+fn top_widget<T:Context>() -> Anchor<Layout<TopWidget<(T, OffsetContext)>>, TopMiddle> {
+    Anchor::new(top_widget::top_widget(), Point::new(0., 10.).wrapped())
+}
+
+#[must_use]
+fn bottom_right_buttons<T:Context>() -> Anchor<Layout<BottomRightButtons<(T, OffsetContext)>>, BottomRight> {
     Anchor::new(make_layout!(_:BottomRightButtons<(T, OffsetContext)>, Point::ZERO.wrapped(), horiz(10.) {
         exit_button+i, save_and_exit_button+i, save_button+i, undo_button+i, home_button+i,
     }), Point::new(-10., -10.).wrapped())
@@ -120,14 +129,21 @@ impl PlayState {
             domain,
             state: PlayStateState::Play,
             expand_denied: fixed_size.is_some(),
-            bottom_right_buttons: layout(),
+            top_widget: top_widget(),
+            bottom_right_buttons: bottom_right_buttons(),
         }
+    }
+
+    pub fn update(&mut self) {
+        let turns = self.turns();
+        self.top_widget.update(turns, self.turn);
     }
 
     pub fn process(&mut self, delta_time:Duration) {
         if let Some(true) = self.timer.as_mut().map(|t| t.process(self.turn, delta_time)) {
             self.state = PlayStateState::End(EndState::new(Some(self.turn.other())))
         }
+        self.top_widget.process(delta_time.as_secs_f64());
     }
 
     fn next_player(&mut self) {
@@ -199,6 +215,7 @@ impl PlayState {
         };
         let previous_state = std::mem::replace(&mut self.state, new_state);
         self.undo_state.turn_passed(position.clone(), previous_domain, previous_state);
+        self.update();
     }
 
     pub fn expand_prompt_resolved(&mut self, position:Position, expand:bool) {
@@ -323,9 +340,6 @@ impl PlayState {
         }
         match self.state {
             PlayStateState::Play => {
-                renderer.draw_text_immediate(Screen::<Point>::new(20., 20.), draw::BuildTextArgs {
-                    text: &format!("turn: {:?}", self.turn), font_size: 20., color: color(Some(self.turn)), center: (false, false)
-                }, ());
                 if let Some(timer) = &mut self.timer {
                     timer.draw(self.turn, renderer);
                 }
@@ -337,6 +351,8 @@ impl PlayState {
                 end_state.draw(renderer, camera, window);
             }
         }
+        self.top_widget.pre_draw(renderer);
+        self.top_widget.draw(renderer, window);
         self.bottom_right_buttons.draw(renderer, window);
     }
 
@@ -345,7 +361,7 @@ impl PlayState {
     }
 
     pub fn turns(&self) -> usize {
-        self.undo_state.undo_stack.len()
+        self.undo_state.undo_stack.len() / 2 + 1
     }
 }
 

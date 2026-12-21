@@ -12,6 +12,7 @@ pub mod slider;
 pub mod switch;
 pub mod popup;
 pub mod container;
+pub mod panel;
 
 #[derive(Clone, Copy)]
 pub struct Style {

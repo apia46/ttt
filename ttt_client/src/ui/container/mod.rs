@@ -101,7 +101,7 @@ impl<T:DrawOffset> Positionable for Container<T> {
         let rect = self.get_rect(renderer);
         if let Some(rect) = rect {
             let offset = rect.as_ref().origin().to_vec2();
-            self.position = (to - offset).to_point().wrapped();
+            self.position += (to - offset).wrapped();
             Some(rect)
         } else { None }
     }

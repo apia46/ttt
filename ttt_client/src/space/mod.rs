@@ -19,6 +19,7 @@ pub struct Contexted<T:Space, U:Context> {
 }
 
 /// something within 2d space
+#[allow(unused)]
 pub trait Space : Copy + PartialEq {
     fn apply(self, transform:Affine) -> Self;
 

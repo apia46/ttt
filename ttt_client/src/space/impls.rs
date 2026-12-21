@@ -93,6 +93,7 @@ impl<T:Space+DivAssign<V>, U:Context, V:Scalar> DivAssign<V> for Contexted<T, U>
     }
 }
 
+#[allow(unused)]
 impl<T:Context> Contexted<Vec2, T> {
     pub fn new(x:f64, y:f64) -> Self {
         Vec2::new(x, y).wrapped()
@@ -117,6 +118,7 @@ impl<T:Context> Contexted<Point, T> {
     }
 }
 
+#[allow(unused)]
 impl<T:Context> Contexted<Size, T> {
     pub fn new(x:f64, y:f64) -> Self {
         Size::new(x, y).wrapped()
@@ -127,6 +129,7 @@ impl<T:Context> Contexted<Size, T> {
     }
 }
 
+#[allow(unused)]
 impl<T:Context> Contexted<Rect, T> {
     pub fn from_points(p0:Contexted<impl Space+Into<Point>, T>, p1:Contexted<impl Space+Into<Point>, T>) -> Self {
         Rect::from_points(p0.inner, p1.inner).wrapped()
