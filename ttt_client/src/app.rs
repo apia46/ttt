@@ -78,7 +78,7 @@ impl ApplicationHandler for AppHandler {
 
         let render_state = &mut game.state.render_state;
         if let Some(delta_time) = tick(&game.state.start_time, &mut render_state.previous_frame, &render_state.refresh_rate) {
-            game.state.render_state.delta_time = delta_time;
+            game.state.render_state.delta_time = delta_time.as_secs_f64();
             game.state.process(&mut game.renderer, delta_time, &game.window);
             game.window.request_redraw();
         }
@@ -86,12 +86,12 @@ impl ApplicationHandler for AppHandler {
 }
 
 #[must_use]
-pub fn tick(start:&Instant, previous:&mut Duration, length:&Duration) -> Option<f64> {
+pub fn tick(start:&Instant, previous:&mut Duration, length:&Duration) -> Option<Duration> {
     let current = start.elapsed();
     let delta_time = current - *previous;
     if delta_time >= *length {
         *previous = current;
-        Some(delta_time.as_secs_f64())
+        Some(delta_time)
     } else { None }
 }
 

@@ -74,9 +74,13 @@ impl<T:Context> Draw for Label<T> {
     }
 
     fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, T>> {
-        let position = self.position;
+        let mut position = self.position;
         let layout = self.update_layout(renderer);
-        Some(Contexted::from_origin_size(position, Size::new(layout.width() as f64, layout.height() as f64).wrapped()))
+        let width = layout.width() as f64;
+        let height = layout.height() as f64;
+        if self.center.0 { position.as_mut().x += -0.5*width;  }
+        if self.center.1 { position.as_mut().y += -0.5*height; }
+        Some(Contexted::from_origin_size(position, Size::new(width, height).wrapped()))
     }
 }
 

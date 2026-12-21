@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use educe::Educe;
 use serde::{Deserialize, Serialize};
 use vello::{kurbo::{Point, Rect, Size, Vec2}, peniko::Color};
@@ -5,7 +7,7 @@ use vello_common::color::HueDirection;
 
 use ttt_core::{Player, Value, Direction, Position};
 
-use crate::{board::{BoardState, position::PositionExtend}, game::play::undo::UndoState};
+use crate::{board::{BoardState, position::PositionExtend}, game::{play::{timer::Timer, undo::UndoState}, start_dialog::StartDialog}};
 use crate::game::STYLE;
 use crate::input::{InputState, MouseInput};
 use crate::render::{Renderer, draw};
@@ -16,6 +18,7 @@ use crate::window::Window;
 mod domain;
 mod end;
 mod undo;
+mod timer;
 
 use domain::Domain;
 pub use end::EndState;
@@ -35,6 +38,7 @@ pub fn color(player:Option<Player>) -> Color {
 pub struct PlayState {
     pub board: BoardState,
     pub turn: Player,
+    pub timer: Option<Timer>,
     undo_state: UndoState,
     domain: Domain,
     state: PlayStateState,
@@ -95,35 +99,34 @@ pub enum Outcome { Save, SaveAndExit, GameEnd }
 
 impl PlayState {
     #[must_use]
-    pub fn new(fixed_size:Option<usize>, seperate_domains:bool) -> Self {
-        if let Some(size) = fixed_size {
-            let mut board = BoardState::new(size);
-            let domain_pos = vec![Direction::MM; size-1].into();
-            board.board.expand_or_create_to(&domain_pos).expand_or_create();
-            let domain = if seperate_domains { Domain::Seperate(domain_pos.clone(), domain_pos) } else { Domain::Shared(domain_pos) };
-            PlayState {
-                board,
-                undo_state: UndoState::default(),
-                turn: Player::X,
-                domain,
-                state: PlayStateState::Play,
-                expand_denied: true,
-                bottom_right_buttons: layout(),
-            }
-        } else {
-            let mut board = BoardState::new(1);
-            let domain_pos = Position::default();
-            let domain = if seperate_domains { Domain::Seperate(domain_pos.clone(), domain_pos) } else { Domain::Shared(domain_pos) };
-            board.board.expand_or_create();
-            PlayState {
-                board,
-                undo_state: UndoState::default(),
-                turn: Player::X,
-                domain,
-                state: PlayStateState::Play,
-                expand_denied: false,
-                bottom_right_buttons: layout(),
-            }
+    pub fn new<T:Context>(config:&StartDialog<T>) -> Self {
+        let fixed_size = config.fixed_size();
+        let seperate_domains = config.seperate_domains();
+        let timer = config.timer();
+        let (board, domain_pos) = {
+            if let Some(size) = fixed_size {
+                let mut board = BoardState::new(size);
+                let domain_pos = vec![Direction::MM; size-1].into();
+                board.board.expand_or_create_to(&domain_pos).expand_or_create();
+                (board, domain_pos)
+            } else { (BoardState::new(1), Position::default()) }
+        };
+        let domain = if seperate_domains { Domain::Seperate(domain_pos.clone(), domain_pos) } else { Domain::Shared(domain_pos) };
+        PlayState {
+            board,
+            undo_state: UndoState::default(),
+            turn: Player::X,
+            timer: timer.map(|t| Timer::new(t)),
+            domain,
+            state: PlayStateState::Play,
+            expand_denied: fixed_size.is_some(),
+            bottom_right_buttons: layout(),
+        }
+    }
+
+    pub fn process(&mut self, delta_time:Duration) {
+        if let Some(true) = self.timer.as_mut().map(|t| t.process(self.turn, delta_time)) {
+            self.state = PlayStateState::End(EndState::new(Some(self.turn.other())))
         }
     }
 
@@ -321,8 +324,11 @@ impl PlayState {
         match self.state {
             PlayStateState::Play => {
                 renderer.draw_text_immediate(Screen::<Point>::new(20., 20.), draw::BuildTextArgs {
-                    text: &format!("turn: {:?}", self.turn), font_size: 100., color: color(Some(self.turn)), center: (false, false)
+                    text: &format!("turn: {:?}", self.turn), font_size: 20., color: color(Some(self.turn)), center: (false, false)
                 }, ());
+                if let Some(timer) = &mut self.timer {
+                    timer.draw(self.turn, renderer);
+                }
             },
             PlayStateState::ExpandPrompt(ref mut prompt) => {
                 prompt.popup.draw(renderer, window);

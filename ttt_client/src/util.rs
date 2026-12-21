@@ -1,4 +1,4 @@
-use std::{ops::{Add, Div, Mul, Sub}, range::RangeInclusive};
+use std::{ops::{Add, Div, Mul, Sub}, range::RangeInclusive, time::Duration};
 
 use jiff::{Timestamp, fmt::strtime, tz::TimeZone};
 use vello::{kurbo::{Point, Vec2}, peniko::Color};
@@ -111,5 +111,16 @@ impl RangeLerp<usize> for RangeInclusive<usize> {
 
 pub fn format_timestamp(timestamp:Timestamp, f:&str) -> strtime::Display<'_> {
     timestamp.to_zoned_datetime(TimeZone::system()).strftime(f)
+}
+
+pub fn format_mins_secs(duration:Duration) -> String {
+    let mins = duration.as_secs() / 60;
+    let secs = duration.as_secs() % 60;
+    format!("{mins}:{secs:02}")
+}
+
+pub fn format_secs_millis(duration:Duration) -> String {
+    let secs = duration.as_secs_f64();
+    format!("{secs:.2}")
 }
 

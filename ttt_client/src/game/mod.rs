@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use educe::Educe;
 use macros::parse_color;
 
@@ -30,10 +32,6 @@ pub enum GameState {
 }
 
 impl GameState {
-    pub fn start_game(&mut self, fixed_size:Option<usize>, seperate_domains:bool) {
-        *self = GameState::Play(PlayState::new(fixed_size, seperate_domains), SaveState::new());
-    }
-
     fn restart(&mut self) {
         *self = GameState::default();
     }
@@ -65,9 +63,7 @@ impl GameState {
             GameState::Start(start_state) => {
                 match start_state.mouse_input(input) {
                     Some(Outcome::New) => {
-                        let fixed_size = start_state.fixed_size();
-                        let seperate_domains = start_state.seperate_domains();
-                        self.start_game(fixed_size, seperate_domains);
+                        *self = GameState::Play(PlayState::new(start_state), SaveState::new());
                     },
                     Some(Outcome::LoadFromFile(file)) => {
                         match save::load(file.into()) {
@@ -95,10 +91,11 @@ impl GameState {
         }
     }
 
-    pub fn process(&mut self) {
+    pub fn process(&mut self, delta_time:Duration) {
         match self {
             GameState::Start(_) => {},
             GameState::Play(play_state, save_state) => {
+                play_state.process(delta_time);
                 save_state.process(play_state);
             }
         }

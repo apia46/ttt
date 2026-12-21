@@ -1,12 +1,13 @@
-use std::{ops::DerefMut, path::Path};
+use std::{ops::DerefMut, path::Path, time::Duration};
 
 use educe::Educe;
 use macros::make_layout;
 use vello::kurbo::{Line, Point, Size};
 
-use crate::{game::{STYLE, start_dialog::load_button::LoadButton}, input::{InputState, MouseInput}, render::Renderer, save, space::{Context, Contexted, Space}, ui::{Draw, FlowDirection, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, container::{Container, NewContainerArgs, container}, label::{self, Label, NewLabelArgs}, layout::{Layout, item}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}, switch::labelled::{LabelledSwitch, NewLabelledSwitchArgs}}};
+use crate::{game::{STYLE, start_dialog::{load_button::LoadButton, timer::TimerSettings}}, input::{InputState, MouseInput}, render::Renderer, save, space::{Context, Contexted, Space}, ui::{Draw, FlowDirection, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, container::{Container, NewContainerArgs, container}, label::{self, Label, NewLabelArgs}, layout::{Layout, item}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}, switch::labelled::{LabelledSwitch, NewLabelledSwitchArgs}}};
 
 mod load_button;
+mod timer;
 
 #[derive(Educe)]
 #[educe(Default)]
@@ -24,6 +25,10 @@ struct Items<T:Context> {
     board_size_switch: item!(LabelledSwitch<T>),
     #[educe(Default=Some(fixed_board_size()).into())]
     fixed_board_size: item!(Option<SimpleSlider<T>>),
+    #[educe(Default=timer_switch().into())]
+    timer_switch: item!(LabelledSwitch<T>),
+    #[educe(Default=None.into())]
+    timer_settings: item!(MaybeTimerSettings<T>),
     #[educe(Default=start_button().into())]
     start_button: item!(SimpleButton<'static, T>),
     #[educe(Default=load_buttons().into())]
@@ -32,6 +37,7 @@ struct Items<T:Context> {
     open_saves_directory_button: item!(SimpleButton<'static, T>),
 }
 
+type MaybeTimerSettings<T> = Option<Layout<TimerSettings<T>>>;
 type MaybeLoadButtons<T> = Result<Layout<LoadButtons<T>>, Label<T>>;
 
 struct LoadButtons<T:Context> {
@@ -51,8 +57,12 @@ fn layout<T:Context>() -> Layout<Items<T>> {
     make_layout!(_:Items<T>, Point::new(50., 50.).wrapped(), horiz(20.) {
         $cont::vert(4., min: Size::new(300., 0.).wrapped()) {
             domain_switch+i,
+            $space(8.),
             board_size_switch+i,
             fixed_board_size+i,
+            $space(8.),
+            timer_switch+i,
+            timer_settings+i,
             $space(16.),
             start_button+i,
         },
@@ -65,22 +75,30 @@ fn layout<T:Context>() -> Layout<Items<T>> {
 
 fn domain_switch<T:Context>() -> LabelledSwitch<T> {
     LabelledSwitch::new(NewLabelledSwitchArgs {
-        position: Point::new(-190., -100.).wrapped(), value: false, style: STYLE.into(),
+        position: Point::ZERO.wrapped(), value: false, style: STYLE.into(),
         disabled: false, text_desc: "Domain:", text_off: "Shared", text_on: "Seperate",
     })
 }
 
 fn board_size_switch<T:Context>() -> LabelledSwitch<T> {
     LabelledSwitch::new(NewLabelledSwitchArgs {
-        position: Point::new(-190., -170.).wrapped(), value: false, style: STYLE.into(),
+        position: Point::ZERO.wrapped(), value: false, style: STYLE.into(),
         disabled: false, text_desc: "Board size:", text_off: "Fixed", text_on: "Dynamic",
     })
 }
 
 fn fixed_board_size<T:Context>() -> SimpleSlider<T> {
     SimpleSlider::new(NewSimpleSliderArgs {
-        line: Line::new(Point::new(-170., -130.), Point::new(50., -130.)).wrapped(),
-        range: (1..=16).into(), value: 2, disabled: false, style: STYLE.into()
+        line: Line::new(Point::ZERO, Point::new(220., 0.)).wrapped(),
+        range: (1..=16).into(), value: 2, disabled: false, style: STYLE.into(),
+        to_string: |v| v.to_string()
+    })
+}
+
+fn timer_switch<T:Context>() -> LabelledSwitch<T> {
+    LabelledSwitch::new(NewLabelledSwitchArgs {
+        position: Point::ZERO.wrapped(), value: false, style: STYLE.into(),
+        disabled: false, text_desc: "Timer", text_off: "Off", text_on: "On",
     })
 }
 
@@ -157,16 +175,19 @@ impl<T:Context> Interact for StartDialog<T> {
 impl<T:Context> StartDialog<T> {
     pub fn mouse_input<'a>(&'a mut self, input:&mut MouseInput) -> Option<Outcome<'a>> {
         if let Some(result) = self.layout.board_size_switch.mouse_input(input) {
-            *self.layout.fixed_board_size.deref_mut() = if !result { Some(fixed_board_size()) }
-            else { None };
+            *self.layout.fixed_board_size.deref_mut() = (!result).then(|| fixed_board_size());
         }
+        if let Some(slider) = self.layout.fixed_board_size.deref_mut() {
+            slider.mouse_input(input);
+        }
+        if let Some(result) = self.layout.timer_switch.mouse_input(input) {
+            *self.layout.timer_settings.deref_mut() = result.then(|| timer::timer_settings());
+        }
+        if let Some(timer_settings) = self.layout.timer_settings.deref_mut() {
+            timer_settings.mouse_input(input);
+        }
+
         self.layout.domain_switch.mouse_input(input);
-        match self.layout.fixed_board_size.deref_mut() {
-            None => {},
-            Some(slider) => {
-                slider.mouse_input(input);
-            }
-        }
         if self.layout.open_saves_directory_button.mouse_input(input) {
              if let Err(e) = save::open_saves_directory() {
                 println!("{e:?}");
@@ -191,6 +212,10 @@ impl<T:Context> StartDialog<T> {
 
     pub fn seperate_domains(&self) -> bool {
         self.layout.domain_switch.value()
+    }
+
+    pub fn timer(&self) -> Option<Duration> {
+        self.layout.timer_settings.as_ref().map(|t| t.timer())
     }
 }
 

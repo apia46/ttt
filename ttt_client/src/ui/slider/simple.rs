@@ -7,6 +7,7 @@ use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, 
 pub struct SimpleSlider<T:Context> {
     inner: Slider<T>,
     value_indicator: Label<(T, OffsetContext)>,
+    to_string: fn(usize)->String,
 }
 
 pub struct NewSimpleSliderArgs<T:Context> {
@@ -15,6 +16,7 @@ pub struct NewSimpleSliderArgs<T:Context> {
     pub value: usize,
     pub disabled: bool,
     pub style: Style,
+    pub to_string: fn(usize)->String,
 }
 
 #[derive(Clone, Copy)]
@@ -35,14 +37,14 @@ impl From<ui::Style> for Style {
 
 impl<T:Context> SimpleSlider<T> {
     pub fn new(args:NewSimpleSliderArgs<T>) -> Self {
-        let NewSimpleSliderArgs { line, range, value, disabled, style } = args;
+        let NewSimpleSliderArgs { line, range, value, disabled, style, to_string } = args;
         let Style { back_color, fill_color, knob_color, text_color, font_size } = style;
         SimpleSlider {
             inner: Slider::new(NewSliderArgs { line, range, back_color, fill_color, knob_color, value, disabled }),
             value_indicator: Label::new(NewLabelArgs {
-                text: value.to_string(), position: Contexted::<Point, _>::new(0., -20.),
+                text: (to_string)(value), position: Contexted::<Point, _>::new(0., -20.),
                 style: label::Style { font_size, text_color }, center: (true, true),
-            }),
+            }), to_string
         }
     }
 
@@ -75,7 +77,7 @@ impl<T:Context> Draw for SimpleSlider<T> {
 impl<T:Context> Interact for SimpleSlider<T> {
     fn mouse_moved(&mut self, input_state:&InputState, state:T::State<'_>) {
         self.inner.mouse_moved(input_state, state);
-        self.value_indicator.text = self.inner.value.to_string();
+        self.value_indicator.text = (self.to_string)(self.inner.value);
     }
 }
 
