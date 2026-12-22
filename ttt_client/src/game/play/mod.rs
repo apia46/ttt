@@ -156,6 +156,7 @@ impl PlayState {
     fn try_undo(&mut self) {
         let Some(undo) = self.undo_state.undo_stack.pop() else { return };
         undo.apply(self);
+        self.update();
     }
 
     #[must_use]
@@ -214,7 +215,7 @@ impl PlayState {
             PlayStateState::Play
         };
         let previous_state = std::mem::replace(&mut self.state, new_state);
-        self.undo_state.turn_passed(position.clone(), previous_domain, previous_state);
+        self.undo_state.turn_passed(position.clone(), previous_domain, previous_state, self.timer.clone());
         self.update();
     }
 

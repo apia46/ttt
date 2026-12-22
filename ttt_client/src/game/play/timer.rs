@@ -5,7 +5,7 @@ use ttt_core::Player;
 
 use crate::util;
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone)]
 pub struct Timer {
     total: Duration,
     remaining_x: Duration,
