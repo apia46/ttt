@@ -7,6 +7,7 @@
       vulkan-headers
       vulkan-loader
       vulkan-tools
+      glibc
     ];
   in {
     devShell = with pkgs; mkShell {
@@ -17,8 +18,9 @@
         vulkan-tools
         pkg-config
         fontconfig
-        pkgsCross.mingwW64.windows.pthreads
-        pkgsCross.mingwW64.stdenv.cc
+        glibc
+        pkgsCross.mingw-msvcrt-x86_64.windows.pthreads
+        pkgsCross.mingw-msvcrt-x86_64.stdenv.cc
       ];
       #]);
     };
