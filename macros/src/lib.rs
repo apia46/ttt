@@ -27,3 +27,14 @@ pub fn make_layout(input:TokenStream) -> TokenStream {
     quote! { #input }.into()
 }
 
+#[proc_macro_derive(HasContext)]
+pub fn has_context(input:TokenStream) -> TokenStream {
+    let ast = syn::parse_macro_input!(input as syn::DeriveInput);
+    let name = &ast.ident;
+    quote::quote! {
+        impl<T:crate::space::Context> crate::ui::HasContext for #name<T> {
+            type Ctx = T;
+        }
+    }.into()
+}
+

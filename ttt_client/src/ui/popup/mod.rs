@@ -1,10 +1,12 @@
+use macros::HasContext;
 use vello::{kurbo::{Rect, Vec2}, peniko::Color};
 
-use crate::{render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted, Space}, ui::{Draw, HasContext}};
+use crate::{render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted, Space}, ui::Draw};
 
 pub mod choice;
 
 #[non_exhaustive]
+#[derive(HasContext)]
 pub struct Popup<T:Context> {
     pub rect: Contexted<Rect, T>,
     pub fill_color: Color,
@@ -24,10 +26,6 @@ impl<T:Context> Popup<T> {
         let NewPopupArgs { rect, fill_color, border_color, text } = args;
         Popup { rect, fill_color, border_color, text }
     }
-}
-
-impl<T:Context> HasContext for Popup<T> {
-    type Ctx = T;
 }
 
 impl<T:Context> Draw for Popup<T> {

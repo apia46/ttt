@@ -1,27 +1,21 @@
 use std::path::{Path, PathBuf};
 
-use macros::make_layout;
+use macros::{HasContext, make_layout};
 use vello::kurbo::{Point, Rect, Size};
 
-use crate::{game::STYLE, input::MouseInput, save::Metadata, space::{Context, Contexted, Space}, ui::{Draw, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, label::{self, Label, NewLabelArgs}, layout::{Layout, item}}, util::format_timestamp};
+use crate::{game::STYLE, input::MouseInput, save::Metadata, space::{Context, Contexted, Space}, ui::{Draw, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, label::{self, Label, NewLabelArgs}, layout::{Layout, item}}, util::format_timestamp};
 
+#[derive(HasContext)]
 pub struct LoadButton<T:Context> {
     layout:Layout<Items<T>>,
     path: PathBuf,
 }
 
+#[derive(HasContext)]
 pub struct Items<T:Context> {
     label: item!(Label<T>),
     label_info: item!(Label<T>),
     button: item!(SimpleButton<'static, T>),
-}
-
-impl<T:Context> HasContext for LoadButton<T> {
-    type Ctx = T;
-}
-
-impl<T:Context> HasContext for Items<T> {
-    type Ctx = T;
 }
 
 impl<T:Context> LoadButton<T> {

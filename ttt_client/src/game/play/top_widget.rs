@@ -1,13 +1,13 @@
 use std::{marker::PhantomData, time::Duration};
 
 use educe::Educe;
-use macros::{make_layout, parse_color};
+use macros::{HasContext, make_layout, parse_color};
 use ttt_core::Player;
 use vello::{kurbo::{Line, Point, Rect, Vec2}, peniko::Color};
 
 use crate::{game::{STYLE, play::{self, timer::Timer}}, render::Renderer, space::{Context, Contexted, Space}, ui::{Draw, HasContext, label::{self, Label, NewLabelArgs}, layout::{Layout, item}, panel::{NewPanelArgs, Panel, panel}}, util::Lerp};
 
-#[derive(Educe)]
+#[derive(Educe, HasContext)]
 #[educe(Default)]
 pub struct TopWidget<T:Context> {
     #[educe(Default=turn_count())]
@@ -22,10 +22,6 @@ pub struct TopWidget<T:Context> {
     turn_indicator_o: item!(TurnIndicator<T>),
     timer_x: item!(Option<Label<T>>),
     timer_o: item!(Option<Label<T>>),
-}
-
-impl<T:Context> HasContext for TopWidget<T> {
-    type Ctx = T;
 }
 
 pub fn player_label<T:Context>(text:&'static str, player:Player) -> Label<T> {
@@ -77,7 +73,7 @@ impl<T:Context> TopWidget<T> {
                     turn_indicator.remaining_fract = timer.remaining_fract(player);
                     let label = maybe_label.get_or_insert_with(|| timer_label());
                     label.text = timer.remaining_str(player);
-                    let alpha = if turn_indicator.is_turn { 1.0 } else { 0.5 };
+                    let alpha = if turn_indicator.is_turn { 1.0 } else { 0.7 };
                     let color = if timer.remaining(player) < Duration::from_secs(10) { parse_color!("#ff0066") } else { STYLE.text_color };
                     label.set_text_color(color.with_alpha(alpha));
                 }

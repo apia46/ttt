@@ -1,7 +1,9 @@
+use macros::HasContext;
 use vello::{kurbo::{Point, Rect, Vec2}, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space, offset::OffsetContext}, ui::{self, Draw, HasContext, Interact, Union, label::{self, Label, NewLabelArgs}, switch::{NewSwitchArgs, Switch}}};
+use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, Space, offset::OffsetContext}, ui::{self, Draw, Interact, Union, label::{self, Label, NewLabelArgs}, switch::{NewSwitchArgs, Switch}}};
 
+#[derive(HasContext)]
 pub struct LabelledSwitch<T:Context> {
     inner: Switch<(T, OffsetContext)>,
     text_off: &'static str,
@@ -43,6 +45,21 @@ macro_rules! state {
 }
 
 impl<T:Context> LabelledSwitch<T> {
+    pub fn preset_off(text_desc:&'static str, text_off:&'static str, text_on:&'static str, style:ui::Style) -> Self {
+        LabelledSwitch::new(NewLabelledSwitchArgs {
+            position: Point::ZERO.wrapped(), value: false, style: style.into(),
+            disabled: false, text_desc, text_off, text_on,
+        })
+    }
+
+    #[expect(unused)]
+    pub fn preset_on(text_desc:&'static str, text_off:&'static str, text_on:&'static str, style:ui::Style) -> Self {
+        LabelledSwitch::new(NewLabelledSwitchArgs {
+            position: Point::ZERO.wrapped(), value: true, style: style.into(),
+            disabled: false, text_desc, text_off, text_on,
+        })
+    }
+
     pub fn new(args:NewLabelledSwitchArgs<T>) -> Self {
         let NewLabelledSwitchArgs { position, value, style, disabled, text_desc, text_off, text_on } = args;
         let Style { back_color, fill_color, knob_color, font_size, text_color } = style;
@@ -71,10 +88,6 @@ impl<T:Context> LabelledSwitch<T> {
     pub fn value(&self) -> bool {
         self.inner.value
     }
-}
-
-impl<T:Context> HasContext for LabelledSwitch<T> {
-    type Ctx = T;
 }
 
 impl<T:Context> Draw for LabelledSwitch<T> {

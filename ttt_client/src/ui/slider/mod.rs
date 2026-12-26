@@ -1,8 +1,9 @@
 use std::range::RangeInclusive;
 
+use macros::HasContext;
 use vello::{kurbo::{Circle, Line, Point, Rect, Vec2}, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted, Space}, ui::{Draw, FourInteractState, HasContext, Interact}, util::RangeLerp};
+use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted, Space}, ui::{Draw, FourInteractState, Interact}, util::RangeLerp};
 
 const LINE_RADIUS:f64 = 4.;
 const KNOB_RADIUS:f64 = 8.;
@@ -12,6 +13,7 @@ pub mod simple;
 
 /// only horizontal lines for now
 #[non_exhaustive]
+#[derive(HasContext)]
 pub struct Slider<T:Context> {
     pub line: Contexted<Line, T>,
     pub range: RangeInclusive<usize>,
@@ -46,10 +48,6 @@ impl<T:Context> Slider<T> {
     pub fn mouse_input(&mut self, input:&mut MouseInput) {
         if !self.disabled { self.interact_state.update_input(input); }
     }
-}
-
-impl<T:Context> HasContext for Slider<T> {
-    type Ctx = T;
 }
 
 impl<T:Context> Draw for Slider<T> {

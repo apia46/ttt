@@ -1,8 +1,9 @@
+use macros::HasContext;
 use vello::{kurbo::{Point, Rect, Size}, peniko::Color};
 
-use crate::{render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted, Space}, ui::{self, Draw, HasContext}};
+use crate::{render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted, Space}, ui::{self, Draw}};
 
-#[derive(Debug)]
+#[derive(Debug, HasContext)]
 pub struct Label<T:Context> {
     pub text: String,
     pub position: Contexted<Point, T>,
@@ -32,6 +33,10 @@ impl From<ui::Style> for Style {
 }
 
 impl<T:Context> Label<T> {
+    pub fn preset(text:impl Into<String>, style:ui::Style) -> Self {
+        Label::new(NewLabelArgs { text: text.into(), position: Point::ZERO.wrapped(), style: style.into(), center: (false, false) })
+    }
+
     pub fn new(args:NewLabelArgs<T>) -> Self {
         let NewLabelArgs { text, position, style, center } = args;
         Label { text, position, style, center, displayed: None }
@@ -71,10 +76,6 @@ impl<T:Context> Label<T> {
             self.invalidate();
         }
     }
-}
-
-impl<T:Context> HasContext for Label<T> {
-    type Ctx = T;
 }
 
 impl<T:Context> Draw for Label<T> {

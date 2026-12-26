@@ -1,12 +1,12 @@
 use std::time::Duration;
 
 use educe::Educe;
-use macros::make_layout;
+use macros::{HasContext, make_layout};
 use vello::kurbo::{Line, Point};
 
-use crate::{game::STYLE, input::MouseInput, space::{Context, Space}, ui::{HasContext, layout::{Layout, item}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}}, util};
+use crate::{game::STYLE, input::MouseInput, space::{Context, Space}, ui::{layout::{Layout, item}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}}, util};
 
-#[derive(Educe)]
+#[derive(Educe, HasContext)]
 #[educe(Default)]
 pub struct TimerSettings<T:Context> {
     #[educe(Default=time_slider().into())]
@@ -42,10 +42,6 @@ fn time_slider<T:Context>() -> SimpleSlider<T> {
         range: (0..=(TICKS-1)).into(), value: 10, disabled: false, style: STYLE.into(),
         to_string: |v| util::format_mins_secs(TIMER_VALUES[v])
     })
-}
-
-impl<T:Context> HasContext for TimerSettings<T> {
-    type Ctx = T;
 }
 
 pub fn timer_settings<T:Context>() -> Layout<TimerSettings<T>> {

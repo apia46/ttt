@@ -1,6 +1,7 @@
+use macros::HasContext;
 use vello::{kurbo::{Circle, Line, Point, Rect, Vec2}, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted, Space}, ui::{Draw, FourInteractState, HasContext, Interact}};
+use crate::{input::{InputState, MouseInput}, render::{Renderer, draw}, space::{Context, Contexted, Space}, ui::{Draw, FourInteractState, Interact}};
 
 const LINE_RADIUS:f64 = 6.;
 const KNOB_RADIUS:f64 = 8.;
@@ -10,6 +11,7 @@ const LENGTH:f64 = 20.;
 pub mod labelled;
 
 #[non_exhaustive]
+#[derive(HasContext)]
 pub struct Switch<T:Context> {
     pub position: Contexted<Point, T>,
     pub value: bool,
@@ -51,10 +53,6 @@ impl<T:Context> Switch<T> {
             Some(self.value)
         } else { None }
     }
-}
-
-impl<T:Context> HasContext for Switch<T> {
-    type Ctx = T;
 }
 
 impl<T:Context> Draw for Switch<T> {

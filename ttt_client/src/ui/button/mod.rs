@@ -1,9 +1,11 @@
+use macros::HasContext;
 use vello::{kurbo::Rect, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted}, ui::{Draw, HasContext, Interact, InteractState}};
+use crate::{input::{InputState, MouseInput}, render::{Renderer, draw::{self, TextLayout}}, space::{Context, Contexted}, ui::{Draw, Interact, InteractState}};
 
 pub mod simple;
 
+#[derive(HasContext)]
 pub struct Button<T:Context> {
     pub rect: Contexted<Rect, T>,
     pub fill_color: Color,
@@ -35,10 +37,6 @@ impl<T:Context> Button<T> {
     pub fn hovered(&self) -> bool {
         self.interact_state.hovered()
     }
-}
-
-impl<T:Context> HasContext for Button<T> {
-    type Ctx = T;
 }
 
 impl<T:Context> Draw for Button<T> {

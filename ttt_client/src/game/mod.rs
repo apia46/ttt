@@ -96,7 +96,9 @@ impl GameState {
 
     pub fn process(&mut self, delta_time:Duration) {
         match self {
-            GameState::Start(_) => {},
+            GameState::Start(start_dialog) => {
+                start_dialog.process();
+            },
             GameState::Play(play_state, save_state) => {
                 play_state.process(delta_time);
                 save_state.process(play_state);

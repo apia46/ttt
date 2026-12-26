@@ -1,9 +1,11 @@
 use std::range::RangeInclusive;
 
+use macros::HasContext;
 use vello::{kurbo::{Line, Point, Rect}, peniko::Color};
 
-use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, offset::OffsetContext}, ui::{self, Draw, HasContext, Interact, Union, label::{self, Label, NewLabelArgs}, slider::{NewSliderArgs, Slider}}};
+use crate::{input::{InputState, MouseInput}, render::Renderer, space::{Context, Contexted, offset::OffsetContext}, ui::{self, Draw, Interact, Union, label::{self, Label, NewLabelArgs}, slider::{NewSliderArgs, Slider}}};
 
+#[derive(HasContext)]
 pub struct SimpleSlider<T:Context> {
     inner: Slider<T>,
     value_indicator: Label<(T, OffsetContext)>,
@@ -55,10 +57,6 @@ impl<T:Context> SimpleSlider<T> {
     pub fn value(&self) -> usize {
         self.inner.value
     }
-}
-
-impl<T:Context> HasContext for SimpleSlider<T> {
-    type Ctx = T;
 }
 
 impl<T:Context> Draw for SimpleSlider<T> {
