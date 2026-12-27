@@ -16,12 +16,42 @@ static SAVES_PATH:LazyLock<PathBuf> = LazyLock::new(|| {
     std::fs::create_dir_all(&path).unwrap();
     path
 });
+static CONFIG_PATH:LazyLock<PathBuf> = LazyLock::new(|| {
+    let mut path = PathBuf::from(DIRS.config_local_dir());
+    std::fs::create_dir_all(&path).unwrap();
+    path.push("config.yaml");
+    path
+});
+
+#[derive(Serialize, Deserialize)]
+pub struct Config {
+    #[serde(default="default_server_url")]
+    server_url: String,
+}
+
+fn default_server_url() -> String {
+    "ws://apia.encodeco.de/ttt".into()
+}
+
+impl Config {
+    pub fn new() -> Self {
+        let mut file = File::options().write(true).create(true).open(&*CONFIG_PATH).unwrap();
+        let mut bytes = vec![];
+        file.read(&mut bytes).unwrap();
+        let config = toml::from_slice(&bytes).unwrap();
+        config
+    }
+}
 
 pub struct SaveState {
     save_path: PathBuf,
     session_started: Instant,
     previous_autosave: Duration,
     start_time: Timestamp,
+}
+
+pub fn open_config_directory() -> anyhow::Result<()> {
+    Ok(open::that_detached(&*CONFIG_PATH)?)
 }
 
 pub fn open_saves_directory() -> anyhow::Result<()> {
@@ -50,7 +80,6 @@ fn new_save_path() -> PathBuf {
         }
     }
     save_path
-    
 }
 
 impl SaveState {

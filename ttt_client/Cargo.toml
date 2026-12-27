@@ -33,4 +33,5 @@ replace_with = "0.1.8"
 tokio-tungstenite = "0.30.0"
 tokio = { version = "1.55.0", features = ["full"] }
 futures-util = "0.3.34"
+toml = "1.2.3"
 

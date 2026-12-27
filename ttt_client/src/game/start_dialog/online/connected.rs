@@ -142,7 +142,7 @@ impl<T:Context> Connected<T> {
     fn update_room(&mut self) {
         if let ConnectedState::Roomful(layout, room_info) = &mut self.state {
             let code = room_info.code.0;
-            layout.label.text = format!("Code: {code:04}\nPlayers:");
+            layout.label.text = format!("Room Code: {code:04}\nPlayers:");
             let players = layout.players.as_mut();
             players.clear();
             players.extend(room_info.players.iter().map(|p| {
