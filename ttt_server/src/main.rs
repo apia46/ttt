@@ -14,7 +14,6 @@ struct Connection {
 #[derive(Debug)]
 struct Room {
     key: RoomKey,
-    #[expect(unused)]
     code: RoomCode,
     players: Vec<ClientKey>,
 }
@@ -121,9 +120,11 @@ impl State {
             ClientMessage::NewRoom => {
                 let code = new_room_code(&mut self.room_codes);
                 let key = self.rooms.insert_with_key(|key| Room { key, code, players: vec![client.key] });
+                let room = self.rooms.get(key).unwrap();
+                self.room_codes.insert(code, key);
                 client.room = Some(key);
                 println!("room created at {code:?}, {key:?}");
-                Some(ServerMessage::RoomCreated(RoomInfo { key, code }))
+                Some(ServerMessage::RoomCreated(room_info(room)))
             },
             ClientMessage::JoinRoom(code) => {
                 let Some(room) = self.room_codes.get(&code).and_then(|key| self.rooms.get_mut(*key))
@@ -131,13 +132,17 @@ impl State {
                 if room.players.contains(&client.key) { return Some(ServerMessage::Error("Already in that room".into())) }
                 client.room = Some(room.key);
                 room.players.push(client.key);
-                None
+                Some(ServerMessage::RoomJoined(room_info(room)))
             },
             ClientMessage::LeaveRoom => {
                 let Some(room_key) = client.room else { return Some(ServerMessage::Error("Not in a room".into())) };
                 let Some(room) = self.rooms.get_mut(room_key) else {return Some(ServerMessage::Error("Room doesn't exist".into())) };
                 client.room = None;
                 room.players.extract_if(.., |k| *k == client.key).for_each(drop);
+                if room.players.len() == 0 {
+                    let room = self.rooms.remove(room_key).unwrap();
+                    self.room_codes.remove(&room.code);
+                }
                 Some(ServerMessage::LeftRoom)
             }
             ClientMessage::Error(e) => {
@@ -146,6 +151,10 @@ impl State {
             }
         }
     }
+}
+
+fn room_info(room:&Room) -> RoomInfo {
+    RoomInfo { key: room.key, code: room.code }
 }
 
 fn new_room_code(room_codes: &mut RoomCodes) -> RoomCode {

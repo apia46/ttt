@@ -84,7 +84,7 @@ impl<T:Context> OnlineSettings<T> {
 
     pub fn mouse_input(&mut self, input:&mut MouseInput, async_state:&mut AsyncState) {
         match self {
-            OnlineSettings::Connecting(_, _) => {},
+            OnlineSettings::Connecting(..) => {},
             OnlineSettings::Connected(c) => {
                 if let Err(e) = c.mouse_input(input, async_state) {
                     *self = OnlineSettings::error(e)

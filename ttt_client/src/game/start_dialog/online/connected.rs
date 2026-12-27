@@ -1,10 +1,10 @@
 use educe::Educe;
 use macros::{HasContext, make_layout};
 use tokio_tungstenite::tungstenite::Error;
-use ttt_core::comm::{ClientMessage, RoomInfo, ServerMessage};
-use vello::kurbo::{Point, Rect, Size};
+use ttt_core::comm::{ClientMessage, RoomCode, RoomInfo, ServerMessage};
+use vello::kurbo::{Line, Point, Rect, Size};
 
-use crate::{game::{STYLE, start_dialog::online::{Connection, MIN_SIZE}}, input::MouseInput, render::Renderer, space::{Context, Contexted, Space}, state::AsyncState, ui::{Draw, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, label::Label, layout::{Layout, item}}};
+use crate::{game::{STYLE, start_dialog::online::{Connection, MIN_SIZE}}, input::MouseInput, render::Renderer, space::{Context, Contexted, Space}, state::AsyncState, ui::{Draw, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, label::Label, layout::{Layout, item}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}}};
 
 #[derive(HasContext)]
 pub struct Connected<T:Context> {
@@ -23,13 +23,36 @@ pub enum ConnectedState<T:Context> {
 pub struct RoomlessItems<T:Context> {
     #[educe(Default=button("Create Room").into())]
     create_room_button: item!(SimpleButton<'static, T>),
+    #[educe(Default=Label::preset("I didn't want to implement\ntext input, so use these sliders\nto pick a room to join", STYLE).into())]
+    apology_label: item!(Label<T>),
+    #[educe(Default=digit_silder().into())]
+    slider_e3: item!(SimpleSlider<T>),
+    #[educe(Default=digit_silder().into())]
+    slider_e2: item!(SimpleSlider<T>),
+    #[educe(Default=digit_silder().into())]
+    slider_e1: item!(SimpleSlider<T>),
+    #[educe(Default=digit_silder().into())]
+    slider_e0: item!(SimpleSlider<T>),
     #[educe(Default=button("Join Room").into())]
     join_room_button: item!(SimpleButton<'static, T>),
 }
 
+fn digit_silder<T:Context>() -> SimpleSlider<T> {
+    SimpleSlider::new(NewSimpleSliderArgs {
+        line: Line::new(Point::ZERO, Point::new(200., 0.)).wrapped(),
+        range: (0..=9).into(), value: 0, disabled: false, style: STYLE.into(),
+        to_string: |v| v.to_string()
+    })
+}
+
 fn roomless_layout<T:Context>() -> Layout<RoomlessItems<T>> {
-    make_layout!(_:RoomlessItems<T>, Point::ZERO.wrapped(), horiz(16., min:MIN_SIZE.wrapped()) {
+    make_layout!(_:RoomlessItems<T>, Point::ZERO.wrapped(), vert(16., min:MIN_SIZE.wrapped()) {
         create_room_button+i,
+        apology_label,
+        slider_e3+i,
+        slider_e2+i,
+        slider_e1+i,
+        slider_e0+i,
         join_room_button+i,
     })
 }
@@ -68,6 +91,14 @@ impl<T:Context> Connected<T> {
                 if l.create_room_button.mouse_input(input) {
                     return self.connection.send(ClientMessage::NewRoom, async_state);
                 }
+                l.slider_e3.mouse_input(input);
+                l.slider_e2.mouse_input(input);
+                l.slider_e1.mouse_input(input);
+                l.slider_e0.mouse_input(input);
+                if l.join_room_button.mouse_input(input) {
+                    let code = l.slider_e3.value() * 1000 + l.slider_e2.value() * 100 + l.slider_e1.value() * 10 + l.slider_e0.value();
+                    return self.connection.send(ClientMessage::JoinRoom(RoomCode(code as u32)), async_state);
+                }
             }
             ConnectedState::Roomful(l, ..) => {
                 if l.leave_room_button.mouse_input(input) {
@@ -80,7 +111,7 @@ impl<T:Context> Connected<T> {
 
     pub fn server_message(&mut self, message:ServerMessage) -> Result<(), String> {
         match message {
-            ServerMessage::RoomCreated(info) => {
+            ServerMessage::RoomCreated(info) | ServerMessage::RoomJoined(info) => {
                 self.state = ConnectedState::Roomful(roomful_layout(), info);
                 self.update_room();
             },

@@ -18,6 +18,7 @@ pub enum ClientMessage {
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum ServerMessage {
     RoomCreated(RoomInfo),
+    RoomJoined(RoomInfo),
     LeftRoom,
     Error(String),
 }
