@@ -3,7 +3,7 @@ use std::time::Duration;
 use educe::Educe;
 use macros::parse_color;
 
-use crate::{game::start_dialog::Outcome, input::{InputState, MouseInput}, render::Renderer, save::{self, SaveState}, space::{Camera, anchor::{ScreenAnchorContext, TopLeft}}, ui::{self, Draw, Interact}, window::Window};
+use crate::{game::start_dialog::Outcome, input::{InputState, MouseInput}, render::Renderer, save::{self, SaveState}, space::{Camera, anchor::{ScreenAnchorContext, TopLeft}}, state::AsyncState, ui::{self, Draw, Interact}, window::Window};
 
 mod start_dialog;
 mod play;
@@ -58,10 +58,10 @@ impl GameState {
         }
     }
 
-    pub fn mouse_input(&mut self, input_state:&InputState, input:&mut MouseInput, window:&Window, camera:&mut Camera) {
+    pub fn mouse_input(&mut self, input_state:&InputState, async_state:&mut AsyncState, input:&mut MouseInput, window:&Window, camera:&mut Camera) {
         match self {
             GameState::Start(start_state) => {
-                match start_state.mouse_input(input) {
+                match start_state.mouse_input(input, async_state) {
                     Some(Outcome::New) => {
                         *self = GameState::Play(PlayState::new(start_state), SaveState::new());
                     },
@@ -94,10 +94,10 @@ impl GameState {
         }
     }
 
-    pub fn process(&mut self, delta_time:Duration) {
+    pub fn process(&mut self, async_state:&mut AsyncState, delta_time:Duration) {
         match self {
             GameState::Start(start_dialog) => {
-                start_dialog.process();
+                start_dialog.process(async_state);
             },
             GameState::Play(play_state, save_state) => {
                 play_state.process(delta_time);

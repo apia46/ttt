@@ -4,7 +4,7 @@ use educe::Educe;
 use macros::{HasContext, make_layout};
 use vello::kurbo::{Line, Point, Size};
 
-use crate::{game::{STYLE, start_dialog::{load_button::LoadButton, online::OnlineSettings, timer::TimerSettings}}, input::{InputState, MouseInput}, render::Renderer, save, space::{Context, Contexted, Space}, ui::{Draw, FlowDirection, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, container::{Container, NewContainerArgs, container}, label::{self, Label, NewLabelArgs}, layout::{Layout, item}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}, switch::labelled::LabelledSwitch}};
+use crate::{game::{STYLE, start_dialog::{load_button::LoadButton, online::OnlineSettings, timer::TimerSettings}}, input::{InputState, MouseInput}, render::Renderer, save, space::{Context, Contexted, Space}, state::AsyncState, ui::{Draw, FlowDirection, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, container::{Container, NewContainerArgs, container}, label::{self, Label, NewLabelArgs}, layout::{Layout, item}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}, switch::labelled::LabelledSwitch}};
 
 mod load_button;
 mod timer;
@@ -152,15 +152,15 @@ impl<T:Context> Interact for StartDialog<T> {
 }
 
 impl<T:Context> StartDialog<T> {
-    pub fn process(&mut self) {
+    pub fn process(&mut self, async_state:&mut AsyncState) {
         if let Some(online) = self.layout.online_settings.as_mut() {
-            online.process();
+            online.process(async_state);
         }
     }
 
-    pub fn mouse_input<'a>(&'a mut self, input:&mut MouseInput) -> Option<Outcome<'a>> {
+    pub fn mouse_input<'a>(&'a mut self, input:&mut MouseInput, async_state:&mut AsyncState) -> Option<Outcome<'a>> {
         if let Some(result) = self.layout.online_switch.mouse_input(input) {
-            *self.layout.online_settings.deref_mut() = result.then(|| OnlineSettings::new());
+            *self.layout.online_settings.deref_mut() = result.then(|| OnlineSettings::new(async_state));
         }
         if let Some(result) = self.layout.board_size_switch.mouse_input(input) {
             *self.layout.fixed_board_size.deref_mut() = (!result).then(|| fixed_board_size());
@@ -175,7 +175,7 @@ impl<T:Context> StartDialog<T> {
             timer_settings.mouse_input(input);
         }
         if let Some(online_settings) = self.layout.online_settings.deref_mut() {
-            online_settings.mouse_input(input);
+            online_settings.mouse_input(input, async_state);
         }
 
         self.layout.domain_switch.mouse_input(input);

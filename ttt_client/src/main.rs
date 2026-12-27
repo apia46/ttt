@@ -1,6 +1,7 @@
+use winit::event_loop::EventLoopProxy;
 use winit::{error::EventLoopError, event_loop::ActiveEventLoop};
 
-use crate::app::App;
+use crate::app::{App, Event};
 use crate::window::Window;
 use crate::render::Renderer;
 use crate::state::State;
@@ -27,11 +28,11 @@ struct Game {
 
 impl Game {
     #[must_use]
-    async fn new(event_loop:&ActiveEventLoop) -> Game {
+    async fn new(event_loop:&ActiveEventLoop, proxy:EventLoopProxy<Event>) -> Game {
         Game {
             window: Window::new(event_loop).await,
             renderer: Renderer::default(),
-            state: State::default(),
+            state: State::new(proxy),
         }
     }
 }

@@ -47,7 +47,7 @@ pub fn mouse_moved(to:Screen<Point>, state:&mut State, window:&Window) {
 }
 
 pub fn mouse_input(mut input:MouseInput, state:&mut State, window:&Window) {
-    state.game_state.mouse_input(&mut state.input_state, &mut input, window, &mut state.camera);
+    state.game_state.mouse_input(&mut state.input_state,  &mut state.async_state, &mut input, window, &mut state.camera);
     match input.button {
         MouseButton::Right | MouseButton::Middle => state.input_state.camera_drag = input.state == ElementState::Pressed,
         _ => {}
