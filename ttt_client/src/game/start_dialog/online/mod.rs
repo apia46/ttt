@@ -10,6 +10,7 @@ use ttt_core::comm::ClientMessage;
 use vello::kurbo::{Point, Rect, Size};
 
 mod connected;
+mod player_widget;
 
 use crate::{app::OtherEvent, game::{STYLE, start_dialog::online::connected::Connected}, input::{InputState, MouseInput}, render::Renderer, space::{Context, Space}, state::AsyncState, ui::{Draw, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, label::Label, layout::{Layout, item}}};
 
@@ -48,7 +49,7 @@ pub struct ConnectingSettings<T:Context> {
 }
 
 fn connecting_settings<T:Context>() -> Layout<ConnectingSettings<T>> {
-    make_layout!(_:ConnectingSettings<T>, Point::ZERO.wrapped(), vert(4., min: MIN_SIZE.wrapped()) { label })
+    make_layout!(_:ConnectingSettings<T>, _, vert(4., min: MIN_SIZE.wrapped()) { label })
 }
 
 #[derive(Educe, HasContext)]
@@ -68,7 +69,7 @@ fn retry_button<T:Context>() -> SimpleButton<'static, T> {
 }
 
 fn error_settings<T:Context>() -> Layout<ErrorSettings<T>> {
-    make_layout!(_:ErrorSettings<T>, Point::ZERO.wrapped(), vert(4., min: MIN_SIZE.wrapped()) { label, retry_button+i })
+    make_layout!(_:ErrorSettings<T>, _, vert(4., min: MIN_SIZE.wrapped()) { label, retry_button+i })
 }
 
 type WebSocket = WebSocketStream<MaybeTlsStream<TcpStream>>;
@@ -123,7 +124,10 @@ impl<T:Context> OnlineSettings<T> {
                                     proxy.send_event(OtherEvent::ConnectionClosed).unwrap();
                                 });
                                 drop(guard);
-                                OnlineSettings::Connected(Connected::new(Connection { sink, listener }))
+                                let mut connection = Connection { sink, listener };
+                                if let Err(e) = connection.send(ClientMessage::WhoAmI, async_state) {
+                                    OnlineSettings::error(e)
+                                } else { OnlineSettings::Connected(Connected::new(connection)) }
                             },
                             Err(e) => {
                                 OnlineSettings::error(e)

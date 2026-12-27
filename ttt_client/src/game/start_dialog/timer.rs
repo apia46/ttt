@@ -45,7 +45,7 @@ fn time_slider<T:Context>() -> SimpleSlider<T> {
 }
 
 pub fn timer_settings<T:Context>() -> Layout<TimerSettings<T>> {
-    make_layout!(_:TimerSettings<T>, Point::ZERO.wrapped(), vert(5.) {
+    make_layout!(_:TimerSettings<T>, _, vert(5.) {
         time_slider+i
     })
 }

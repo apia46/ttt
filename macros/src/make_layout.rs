@@ -5,7 +5,7 @@ use syn::{Error, Expr, Ident, LitFloat, Token, Type, braced, parenthesized, pars
 pub struct Input {
     context: Context,
     items: Option<Expr>,
-    position: Expr,
+    position: Option<Expr>,
     container: Container,
 }
 
@@ -31,7 +31,15 @@ impl Parse for Input {
         let _:Token![:] = input.parse()?;
         let items_type = input.parse()?;
         let _:Token![,] = input.parse()?;
-        let position = input.parse()?;
+        let lookahead = input.lookahead1();
+        let position = if lookahead.peek(Ident) {
+            Some(input.parse()?)
+        } else if lookahead.peek(Token![_]) {
+            let _:Token![_] = input.parse()?;
+            None
+        } else {
+            return Err(lookahead.error())
+        };
         let _:Token![,] = input.parse()?;
         let container = input.parse()?;
         Ok(Input {
@@ -51,6 +59,10 @@ impl ToTokens for Input {
         let items = match items {
             Some(items) => quote! { #items },
             None => quote! { <#items_type>::default() },
+        };
+        let position = match position {
+            Some(position) => quote! { #position },
+            None => quote! { crate::space::Space::wrapped(vello::kurbo::Point::ZERO) }
         };
         tokens.extend(quote! {
             crate::ui::layout::Layout::new(

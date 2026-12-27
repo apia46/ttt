@@ -91,7 +91,7 @@ fn top_widget<T:Context>() -> Anchor<Layout<TopWidget<(T, OffsetContext)>>, TopM
 
 #[must_use]
 fn bottom_right_buttons<T:Context>() -> Anchor<Layout<BottomRightButtons<(T, OffsetContext)>>, BottomRight> {
-    Anchor::new(make_layout!(_:BottomRightButtons<(T, OffsetContext)>, Point::ZERO.wrapped(), horiz(10.) {
+    Anchor::new(make_layout!(_:BottomRightButtons<(T, OffsetContext)>, _, horiz(10.) {
         exit_button+i, save_and_exit_button+i, save_button+i, undo_button+i, home_button+i,
     }), Point::new(-10., -10.).wrapped())
 }
@@ -273,12 +273,12 @@ impl PlayState {
             },
             PlayStateState::ExpandPrompt(ref mut prompt) => {
                 match prompt.popup.mouse_input(input) {
-                    Some(choice::Result::Yes) => {
+                    Some(choice::Outcome::Yes) => {
                         let position = std::mem::take(&mut prompt.expand_position);
                         self.expand_prompt_resolved(position, true);
                         camera.triple(window);
                     },
-                    Some(choice::Result::No) => {
+                    Some(choice::Outcome::No) => {
                         let position = std::mem::take(&mut prompt.expand_position);
                         self.expand_prompt_resolved(position, false);
                     },

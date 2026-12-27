@@ -111,7 +111,9 @@ impl GameState {
             GameState::Start(start_dialog) => {
                 start_dialog.other_event(event);
             },
-            GameState::Play(play_state, save_state) => {}
+            GameState::Play(play_state, save_state) => {
+                
+            }
         }
     }
 }

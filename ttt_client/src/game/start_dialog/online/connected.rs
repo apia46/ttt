@@ -1,15 +1,16 @@
 use educe::Educe;
 use macros::{HasContext, make_layout};
 use tokio_tungstenite::tungstenite::Error;
-use ttt_core::comm::{ClientMessage, RoomCode, RoomInfo, ServerMessage};
+use ttt_core::comm::{ClientMessage, PlayerInfo, RoomCode, RoomInfo, ServerMessage};
 use vello::kurbo::{Line, Point, Rect, Size};
 
-use crate::{game::{STYLE, start_dialog::online::{Connection, MIN_SIZE}}, input::MouseInput, render::Renderer, space::{Context, Contexted, Space}, state::AsyncState, ui::{Draw, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, label::Label, layout::{Layout, item}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}}};
+use crate::{game::{STYLE, start_dialog::online::{Connection, MIN_SIZE, player_widget::{self, PlayerWidget}}}, input::MouseInput, render::Renderer, space::{Context, Contexted, Space}, state::AsyncState, ui::{Draw, FlowDirection, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, container::{Container, container}, label::Label, layout::{Layout, item}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}}};
 
 #[derive(HasContext)]
 pub struct Connected<T:Context> {
     state: ConnectedState<T>,
     connection: Connection,
+    you: Option<PlayerInfo>,
 }
 
 #[derive(HasContext)]
@@ -46,13 +47,14 @@ fn digit_silder<T:Context>() -> SimpleSlider<T> {
 }
 
 fn roomless_layout<T:Context>() -> Layout<RoomlessItems<T>> {
-    make_layout!(_:RoomlessItems<T>, Point::ZERO.wrapped(), vert(16., min:MIN_SIZE.wrapped()) {
+    make_layout!(_:RoomlessItems<T>, _, vert(16., min:MIN_SIZE.wrapped()) {
         create_room_button+i,
         apology_label,
         slider_e3+i,
         slider_e2+i,
         slider_e1+i,
         slider_e0+i,
+        $space(10.),
         join_room_button+i,
     })
 }
@@ -69,27 +71,31 @@ fn button<T:Context>(text:&'static str) -> SimpleButton<'static, T> {
 pub struct RoomfulItems<T:Context> {
     #[educe(Default=Label::preset("", STYLE).into())]
     label: item!(Label<T>),
+    #[educe(Default=Container::preset(FlowDirection::Vertical, 8.))]
+    players: container!(Layout<PlayerWidget<T>>),
     #[educe(Default=button("Leave Room").into())]
     leave_room_button: item!(SimpleButton<'static, T>)
 }
 
 fn roomful_layout<T:Context>() -> Layout<RoomfulItems<T>> {
-    make_layout!(_:RoomfulItems<T>, Point::ZERO.wrapped(), vert(4., min:MIN_SIZE.wrapped()) {
+    make_layout!(_:RoomfulItems<T>, _, vert(4., min:MIN_SIZE.wrapped()) {
         label,
+        players+i,
+        $space(10.),
         leave_room_button+i,
     })
 }
 
 impl<T:Context> Connected<T> {
     pub fn new(connection:Connection) -> Self {
-        Connected { state: ConnectedState::Roomless(roomless_layout()).into(), connection }
+        Connected { state: ConnectedState::Roomless(roomless_layout()).into(), connection, you: None }
     }
 
     pub fn mouse_input(&mut self, input:&mut MouseInput, async_state:&mut AsyncState) -> Result<(), Error> {
         match &mut self.state {
             ConnectedState::Roomless(l) => {
                 if l.create_room_button.mouse_input(input) {
-                    return self.connection.send(ClientMessage::NewRoom, async_state);
+                    return self.connection.send(ClientMessage::CreateRoom, async_state);
                 }
                 l.slider_e3.mouse_input(input);
                 l.slider_e2.mouse_input(input);
@@ -111,12 +117,22 @@ impl<T:Context> Connected<T> {
 
     pub fn server_message(&mut self, message:ServerMessage) -> Result<(), String> {
         match message {
+            ServerMessage::YouAre(you) => {
+                self.you = Some(you);
+                self.update_room();
+            },
             ServerMessage::RoomCreated(info) | ServerMessage::RoomJoined(info) => {
                 self.state = ConnectedState::Roomful(roomful_layout(), info);
                 self.update_room();
             },
             ServerMessage::LeftRoom => {
                 self.state = ConnectedState::Roomless(roomless_layout());
+            },
+            ServerMessage::RoomUpdate(info) => {
+                if let ConnectedState::Roomful(_, ref mut room_info) = self.state {
+                    *room_info = info;
+                    self.update_room();
+                }
             }
             ServerMessage::Error(e) => return Err(e)
         }
@@ -126,7 +142,12 @@ impl<T:Context> Connected<T> {
     fn update_room(&mut self) {
         if let ConnectedState::Roomful(layout, room_info) = &mut self.state {
             let code = room_info.code.0;
-            layout.label.text = format!("Code: {code:04}")
+            layout.label.text = format!("Code: {code:04}\nPlayers:");
+            let players = layout.players.as_mut();
+            players.clear();
+            players.extend(room_info.players.iter().map(|p| {
+                player_widget::player_widget_layout(self.you.as_ref().map(|i| i.key), p).into()
+            }));
         }
     }
 }

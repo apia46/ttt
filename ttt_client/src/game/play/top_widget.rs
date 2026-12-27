@@ -37,7 +37,7 @@ pub fn timer_label<T:Context>() -> Label<T> {
 }
 
 pub fn top_widget<T:Context>() -> Layout<TopWidget<T>> {
-    make_layout!(_:TopWidget<T>, Point::ZERO.wrapped(), horiz(8.) {
+    make_layout!(_:TopWidget<T>, _, horiz(8.) {
         $cont::vert(4.) { label_x, turn_indicator_x, timer_x },
         turn_count,
         $cont::vert(4.) { label_o, turn_indicator_o, timer_o },

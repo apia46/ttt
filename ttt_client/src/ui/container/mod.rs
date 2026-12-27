@@ -55,6 +55,10 @@ impl<T:DrawOffset+Interact> Interact for Container<T> {
 }
 
 impl<T:DrawOffset> Container<T> {
+    pub fn preset(flow:FlowDirection, spacing:f64) -> Self {
+        Self::new(NewContainerArgs { items: vec![], position: Point::ZERO.wrapped(), flow, spacing })
+    }
+
     pub fn new(args:NewContainerArgs<T>) -> Self {
         let NewContainerArgs { items, position, flow, spacing } = args;
         Container { items, position, flow, spacing }

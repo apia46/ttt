@@ -71,7 +71,7 @@ macro_rules! state {
     };
 }
 
-pub enum Result { Yes, No }
+pub enum Outcome { Yes, No }
 
 impl<'a, T:Context> ChoicePopup<'a, T> {
     pub fn new(args:NewChoicePopupArgs<'a, T>) -> Self {
@@ -83,11 +83,11 @@ impl<'a, T:Context> ChoicePopup<'a, T> {
         }
     }
 
-    pub fn mouse_input(&mut self, input:&mut MouseInput) -> Option<Result> {
+    pub fn mouse_input(&mut self, input:&mut MouseInput) -> Option<Outcome> {
         let yes = self.yes_button.mouse_input(input);
         let no = self.no_button.mouse_input(input);
-        if yes { Some(Result::Yes) }
-        else if no { Some(Result::No) }
+        if yes { Some(Outcome::Yes) }
+        else if no { Some(Outcome::No) }
         else { None }
     }
 }

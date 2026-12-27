@@ -109,7 +109,7 @@ fn load_buttons<T:Context>() -> MaybeLoadButtons<T> {
                     style: label::Style { text_color: STYLE.accent_decline_color, font_size: STYLE.small_font_size, ..STYLE.into() }, center: (false, false),
                 })).into(),
             };
-            Ok(make_layout!(items:LoadButtons<T>, Point::ZERO.wrapped(), vert(10.) {
+            Ok(make_layout!(items:LoadButtons<T>, _, vert(10.) {
                 buttons+i, $cont::horiz(0.) { $space(20.), error }
             }))
         },
