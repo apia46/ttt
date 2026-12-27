@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+ttt_core = { path = "../ttt_core" }
 futures-util = "0.3.34"
+rand = "0.10.5"
+slotmap = "1.1.1"
 tokio = { version = "1", features = ["full"] }
 tokio-tungstenite = "0.30.0"
+postcard = { version = "1.2.0", features = ["use-std"], default-features = false }

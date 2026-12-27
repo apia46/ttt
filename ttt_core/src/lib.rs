@@ -4,6 +4,8 @@ use num_enum::TryFromPrimitive;
 mod position;
 pub use position::{Position, PositionSpecificity};
 
+pub mod comm;
+
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Value {
     X, O, Tie, Some, #[default] Empty,
