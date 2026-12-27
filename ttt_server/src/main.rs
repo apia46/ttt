@@ -4,18 +4,15 @@ use futures_util::{SinkExt, StreamExt, stream::{SplitSink, SplitStream}};
 use slotmap::{SlotMap, new_key_type};
 use tokio::{net::{TcpListener, TcpStream}, sync::mpsc::Sender};
 use tokio_tungstenite::{WebSocketStream, accept_async, tungstenite::{self}};
-use ttt_core::comm::{ClientMessage, RoomCode, ServerMessage};
+use ttt_core::comm::{ClientMessage, RoomCode, RoomInfo, RoomKey, ServerMessage};
 
 struct Connection {
     ws: WebSocketStream<TcpStream>,
     addr: SocketAddr,
 }
 
-new_key_type! { struct RoomKey; }
-
 #[derive(Debug)]
 struct Room {
-    #[expect(unused)]
     key: RoomKey,
     #[expect(unused)]
     code: RoomCode,
@@ -27,7 +24,6 @@ new_key_type! { struct ClientKey; }
 #[derive(Debug)]
 struct Client {
     key: ClientKey,
-    #[expect(unused)]
     addr: SocketAddr,
     sink: SplitSink<WebSocketStream<TcpStream>, tungstenite::Message>,
     room: Option<RoomKey>,
@@ -94,12 +90,17 @@ impl State {
                 let (sink, source) = ws.split();
                 let key = self.clients.insert_with_key(|key| Client { key, addr, sink, room: None });
                 tokio::spawn(client_listener(source, key, self.tx.clone()));
+                let client_count = self.clients.len();
+                println!("conn: {addr}; clients: {client_count}");
             },
             Message::ConnectionLost(key) => {
-                if let Some(client) = self.clients.remove(key)
-                    && let Some(room_key) = client.room
-                    && let Some(room) = self.rooms.get_mut(room_key) {
-                    room.players.extract_if(.., |k| *k == key).for_each(drop);
+                if let Some(client) = self.clients.remove(key) {
+                    let addr = client.addr;
+                    let client_count = self.clients.len();
+                    println!("disc: {addr}; clients: {client_count}");
+                    if let Some(room_key) = client.room && let Some(room) = self.rooms.get_mut(room_key) {
+                        room.players.extract_if(.., |k| *k == key).for_each(drop);
+                    }
                 }
             },
             Message::ClientMessage(client, message) => {
@@ -119,16 +120,26 @@ impl State {
         match message {
             ClientMessage::NewRoom => {
                 let code = new_room_code(&mut self.room_codes);
-                self.rooms.insert_with_key(|key| Room { key, code, players: vec![client.key] });
-                Some(ServerMessage::RoomCreated(code))
+                let key = self.rooms.insert_with_key(|key| Room { key, code, players: vec![client.key] });
+                client.room = Some(key);
+                println!("room created at {code:?}, {key:?}");
+                Some(ServerMessage::RoomCreated(RoomInfo { key, code }))
             },
             ClientMessage::JoinRoom(code) => {
                 let Some(room) = self.room_codes.get(&code).and_then(|key| self.rooms.get_mut(*key))
                 else { return Some(ServerMessage::Error("Room not found".into())) };
                 if room.players.contains(&client.key) { return Some(ServerMessage::Error("Already in that room".into())) }
+                client.room = Some(room.key);
                 room.players.push(client.key);
                 None
             },
+            ClientMessage::LeaveRoom => {
+                let Some(room_key) = client.room else { return Some(ServerMessage::Error("Not in a room".into())) };
+                let Some(room) = self.rooms.get_mut(room_key) else {return Some(ServerMessage::Error("Room doesn't exist".into())) };
+                client.room = None;
+                room.players.extract_if(.., |k| *k == client.key).for_each(drop);
+                Some(ServerMessage::LeftRoom)
+            }
             ClientMessage::Error(e) => {
                 println!("client error: {e}");
                 None

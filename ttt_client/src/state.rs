@@ -1,9 +1,9 @@
-use std::time::{Duration, Instant};
+use std::{sync::Arc, time::{Duration, Instant}};
 
 use tokio::runtime::Runtime;
 use winit::event_loop::EventLoopProxy;
 
-use crate::{app::Event, game::GameState, input::{self, InputState}, render::{RenderState, Renderer}, space::Camera, window::Window};
+use crate::{app::OtherEvent, game::GameState, input::{self, InputState}, render::{RenderState, Renderer}, space::Camera, window::Window};
 
 pub struct State {
     pub start_time: Instant,
@@ -15,12 +15,12 @@ pub struct State {
 }
 
 impl State {
-    pub fn new(proxy:EventLoopProxy<Event>) -> Self {
+    pub fn new(proxy:EventLoopProxy<OtherEvent>) -> Self {
         State {
             start_time: Instant::now(),
             input_state: Default::default(),
             render_state: Default::default(),
-            async_state: AsyncState { runtime: Runtime::new().unwrap(), event_loop_proxy: proxy },
+            async_state: AsyncState { runtime: Arc::new(Runtime::new().unwrap()), event_loop_proxy: proxy },
             camera: Default::default(),
             game_state: Default::default(),
         }
@@ -37,7 +37,7 @@ impl State {
 
 // TODO: the organisation of states in this is getting a bit messy
 pub struct AsyncState {
-    pub runtime: Runtime,
-    pub event_loop_proxy: EventLoopProxy<Event>,
+    pub runtime: Arc<Runtime>,
+    pub event_loop_proxy: EventLoopProxy<OtherEvent>,
 }
 

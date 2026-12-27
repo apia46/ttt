@@ -1,6 +1,7 @@
 use std::time::{Duration, Instant};
 
 use replace_with::replace_with_or_abort;
+use ttt_core::comm::ServerMessage;
 use vello::kurbo::Vec2;
 use winit::{application::ApplicationHandler, error::EventLoopError, event::{MouseScrollDelta, WindowEvent}, event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy}, window::WindowId};
 
@@ -8,7 +9,7 @@ use crate::{Game, input::MouseInput};
 use crate::input;
 
 pub struct App {
-    event_loop: EventLoop<Event>,
+    event_loop: EventLoop<OtherEvent>,
     app_handler: AppHandler,
 }
 
@@ -27,16 +28,18 @@ impl App {
 }
 
 enum AppHandler {
-    Starting(EventLoopProxy<Event>), // keep this to give to the AsyncState when its created
+    Starting(EventLoopProxy<OtherEvent>), // keep this to give to the AsyncState when its created
     Running(Game),
 }
 
-#[derive(Debug)]
-pub enum Event {
-    Hi(String),
+#[derive(Debug, Default)]
+pub enum OtherEvent {
+    ConnectionClosed,
+    ServerMessage(ServerMessage),
+    #[default] Consumed
 }
 
-impl ApplicationHandler<Event> for AppHandler {
+impl ApplicationHandler<OtherEvent> for AppHandler {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
         replace_with_or_abort(self, |s| {
@@ -82,12 +85,9 @@ impl ApplicationHandler<Event> for AppHandler {
         }
     }
 
-    fn user_event(&mut self, _event_loop: &ActiveEventLoop, event:Event) {
-        match event {
-            Event::Hi(str) => {
-                dbg!(str);
-            }
-        }
+    fn user_event(&mut self, _event_loop: &ActiveEventLoop, mut event:OtherEvent) {
+        let AppHandler::Running(game) = self else { return; };
+        game.state.game_state.other_event(&mut event);
     }
 
     fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {

@@ -7,7 +7,7 @@ edition = "2024"
 ttt_core = { path = "../ttt_core" }
 futures-util = "0.3.34"
 rand = "0.10.5"
-slotmap = "1.1.1"
+slotmap = { version = "1.1.1", features = ["serde"] }
 tokio = { version = "1", features = ["full"] }
 tokio-tungstenite = "0.30.0"
 postcard = { version = "1.2.0", features = ["use-std"], default-features = false }

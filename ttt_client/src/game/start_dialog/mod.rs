@@ -4,7 +4,7 @@ use educe::Educe;
 use macros::{HasContext, make_layout};
 use vello::kurbo::{Line, Point, Size};
 
-use crate::{game::{STYLE, start_dialog::{load_button::LoadButton, online::OnlineSettings, timer::TimerSettings}}, input::{InputState, MouseInput}, render::Renderer, save, space::{Context, Contexted, Space}, state::AsyncState, ui::{Draw, FlowDirection, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, container::{Container, NewContainerArgs, container}, label::{self, Label, NewLabelArgs}, layout::{Layout, item}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}, switch::labelled::LabelledSwitch}};
+use crate::{app::OtherEvent, game::{STYLE, start_dialog::{load_button::LoadButton, online::OnlineSettings, timer::TimerSettings}}, input::{InputState, MouseInput}, render::Renderer, save, space::{Context, Contexted, Space}, state::AsyncState, ui::{Draw, FlowDirection, HasContext, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, container::{Container, NewContainerArgs, container}, label::{self, Label, NewLabelArgs}, layout::{Layout, item}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}, switch::labelled::LabelledSwitch}};
 
 mod load_button;
 mod timer;
@@ -195,6 +195,12 @@ impl<T:Context> StartDialog<T> {
                 None
             }
         } else { None }
+    }
+
+    pub fn other_event(&mut self, event:&mut OtherEvent) {
+        if let Some(online_settings) = self.layout.online_settings.deref_mut() {
+            online_settings.other_event(event);
+        }
     }
 
     pub fn fixed_size(&self) -> Option<usize> {

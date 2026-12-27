@@ -1,21 +1,43 @@
+use std::fmt::Display;
+
 use educe::Educe;
-use futures_util::{StreamExt, stream::SplitSink};
+use futures_util::{SinkExt, StreamExt, stream::SplitSink};
 use macros::{HasContext, make_layout};
 use replace_with::replace_with_or_abort;
 use tokio::{net::TcpStream, task::JoinHandle};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, tungstenite::{Error, Message, handshake::client::Response}};
+use ttt_core::comm::ClientMessage;
 use vello::kurbo::{Point, Rect, Size};
 
-use crate::{app::Event, game::STYLE, input::{InputState, MouseInput}, render::Renderer, space::{Context, Space}, state::AsyncState, ui::{Draw, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, label::Label, layout::{Layout, item}}};
+mod connected;
+
+use crate::{app::OtherEvent, game::{STYLE, start_dialog::online::connected::Connected}, input::{InputState, MouseInput}, render::Renderer, space::{Context, Space}, state::AsyncState, ui::{Draw, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, label::Label, layout::{Layout, item}}};
 
 const MIN_SIZE:Size = Size::new(300., 0.);
 
 #[derive(HasContext)]
 pub enum OnlineSettings<T:Context> {
     Connecting(Layout<ConnectingSettings<T>>, JoinHandle<ConnectResult>),
-    #[expect(unused)]
-    Connected(Layout<ConnectedSettings<T>>, SplitSink<Connection, Message>, JoinHandle<()>),
+    Connected(Connected<T>),
     Error(Layout<ErrorSettings<T>>),
+}
+
+pub struct Connection {
+    sink: SplitSink<WebSocket, Message>,
+    listener: JoinHandle<()>,
+}
+
+impl Connection {
+    pub fn send(&mut self, message:ClientMessage, async_state:&mut AsyncState) -> Result<(), Error> {
+        let bytes = postcard::to_stdvec(&message).unwrap().into();
+        async_state.runtime.block_on(self.sink.send(Message::Binary(bytes)))
+    }
+}
+
+impl Drop for Connection {
+    fn drop(&mut self) {
+        self.listener.abort();
+    }
 }
 
 #[derive(Educe, HasContext)]
@@ -27,17 +49,6 @@ pub struct ConnectingSettings<T:Context> {
 
 fn connecting_settings<T:Context>() -> Layout<ConnectingSettings<T>> {
     make_layout!(_:ConnectingSettings<T>, Point::ZERO.wrapped(), vert(4., min: MIN_SIZE.wrapped()) { label })
-}
-
-#[derive(Educe, HasContext)]
-#[educe(Default)]
-pub struct ConnectedSettings<T:Context> {
-    #[educe(Default=Label::preset("Connected", STYLE).into())]
-    connected_label: item!(Label<T>),
-}
-
-fn connected_settings<T:Context>() -> Layout<ConnectedSettings<T>> {
-    make_layout!(_:ConnectedSettings<T>, Point::ZERO.wrapped(), vert(4., min: MIN_SIZE.wrapped()) { connected_label })
 }
 
 #[derive(Educe, HasContext)]
@@ -60,8 +71,8 @@ fn error_settings<T:Context>() -> Layout<ErrorSettings<T>> {
     make_layout!(_:ErrorSettings<T>, Point::ZERO.wrapped(), vert(4., min: MIN_SIZE.wrapped()) { label, retry_button+i })
 }
 
-type Connection = WebSocketStream<MaybeTlsStream<TcpStream>>;
-type ConnectResult = Result<(Connection, Response), Error>;
+type WebSocket = WebSocketStream<MaybeTlsStream<TcpStream>>;
+type ConnectResult = Result<(WebSocket, Response), Error>;
 
 impl<T:Context> OnlineSettings<T> {
     pub fn new(async_state:&mut AsyncState) -> Self {
@@ -74,7 +85,11 @@ impl<T:Context> OnlineSettings<T> {
     pub fn mouse_input(&mut self, input:&mut MouseInput, async_state:&mut AsyncState) {
         match self {
             OnlineSettings::Connecting(_, _) => {},
-            OnlineSettings::Connected(_, _, _) => {},
+            OnlineSettings::Connected(c) => {
+                if let Err(e) = c.mouse_input(input, async_state) {
+                    *self = OnlineSettings::error(e)
+                }
+            },
             OnlineSettings::Error(l) => {
                 if l.retry_button.mouse_input(input) {
                     *self = OnlineSettings::new(async_state)
@@ -92,46 +107,76 @@ impl<T:Context> OnlineSettings<T> {
                         let result = async_state.runtime.block_on(handle).unwrap();
                         match result {
                             Ok((websocket, _)) => {
-                                let rt = async_state.runtime.enter();
+                                let guard = async_state.runtime.enter();
                                 let (sink, mut source) = websocket.split();
                                 let proxy = async_state.event_loop_proxy.clone();
-                                let task = tokio::spawn(async move {
-                                    while let Some(msg) = source.next().await {
-                                        proxy.send_event(Event::Hi(format!("{msg:?}"))).unwrap()
+                                let listener = tokio::spawn(async move {
+                                    while let Some(Ok(message)) = source.next().await {
+                                        match message {
+                                            Message::Binary(bytes) => {
+                                                let message = postcard::from_bytes(&*bytes).unwrap();
+                                                proxy.send_event(OtherEvent::ServerMessage(message)).unwrap();
+                                            },
+                                            _ => {}
+                                        }
                                     }
+                                    proxy.send_event(OtherEvent::ConnectionClosed).unwrap();
                                 });
-                                drop(rt);
-                                OnlineSettings::Connected(connected_settings(), sink, task)
+                                drop(guard);
+                                OnlineSettings::Connected(Connected::new(Connection { sink, listener }))
                             },
                             Err(e) => {
-                                println!("{e}");
-                                let mut settings = error_settings();
-                                settings.label.text = format!("{e}");
-                                OnlineSettings::Error(settings)
+                                OnlineSettings::error(e)
                             },
                         }
                     });
                 }
             },
-            OnlineSettings::Connected(_, _, _) => {},
-            OnlineSettings::Error(_) => {},
+            OnlineSettings::Connected(..) => {},
+            OnlineSettings::Error(..) => {},
         }
+    }
+
+    pub fn other_event(&mut self, event:&mut OtherEvent) {
+        match self {
+            OnlineSettings::Connecting(..) => {},
+            OnlineSettings::Connected(c) => {
+                match event {
+                    OtherEvent::ConnectionClosed => { *self = OnlineSettings::error("Disconnected") },
+                    OtherEvent::ServerMessage(..) => {
+                        let event = std::mem::take(event);
+                        let OtherEvent::ServerMessage(message) = event else { panic!() };
+                        if let Err(e) = c.server_message(message) {
+                            *self = OnlineSettings::error(format!("Server error: {e}"))
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            OnlineSettings::Error(..) => {},
+        }
+    }
+
+    pub fn error(e:impl Display) -> OnlineSettings<T> {
+        let mut settings = error_settings();
+        settings.label.text = format!("{e}");
+        OnlineSettings::Error(settings)
     }
 }
 
 impl<T:Context> Draw for OnlineSettings<T> {
     fn draw(&mut self, renderer:&mut Renderer, state:<Self::Ctx as Context>::State<'_>) {
         match self {
-            OnlineSettings::Connecting(l, _) => l.draw(renderer, state),
-            OnlineSettings::Connected(l, _, _) => l.draw(renderer, state),
+            OnlineSettings::Connecting(l, ..) => l.draw(renderer, state),
+            OnlineSettings::Connected(connected) => connected.draw(renderer, state),
             OnlineSettings::Error(l) => l.draw(renderer, state),
         }
     }
 
     fn get_rect(&mut self, renderer:&mut Renderer) -> Option<crate::space::Contexted<Rect, Self::Ctx>> {
         match self {
-            OnlineSettings::Connecting(l, _) => l.get_rect(renderer),
-            OnlineSettings::Connected(l, _, _) => l.get_rect(renderer),
+            OnlineSettings::Connecting(l, ..) => l.get_rect(renderer),
+            OnlineSettings::Connected(connected, ..) => connected.get_rect(renderer),
             OnlineSettings::Error(l) => l.get_rect(renderer),
         }
     }
@@ -140,8 +185,8 @@ impl<T:Context> Draw for OnlineSettings<T> {
 impl<T:Context> Interact for OnlineSettings<T> {
     fn mouse_moved(&mut self, input_state:&InputState, state:<Self::Ctx as Context>::State<'_>) {
         match self {
-            OnlineSettings::Connecting(l, _) => l.mouse_moved(input_state, state),
-            OnlineSettings::Connected(l, _, _) => l.mouse_moved(input_state, state),
+            OnlineSettings::Connecting(l, ..) => l.mouse_moved(input_state, state),
+            OnlineSettings::Connected(connected, ..) => connected.mouse_moved(input_state, state),
             OnlineSettings::Error(l) => l.mouse_moved(input_state, state),
         }
     }

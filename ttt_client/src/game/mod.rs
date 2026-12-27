@@ -3,7 +3,7 @@ use std::time::Duration;
 use educe::Educe;
 use macros::parse_color;
 
-use crate::{game::start_dialog::Outcome, input::{InputState, MouseInput}, render::Renderer, save::{self, SaveState}, space::{Camera, anchor::{ScreenAnchorContext, TopLeft}}, state::AsyncState, ui::{self, Draw, Interact}, window::Window};
+use crate::{app::OtherEvent, game::start_dialog::Outcome, input::{InputState, MouseInput}, render::Renderer, save::{self, SaveState}, space::{Camera, anchor::{ScreenAnchorContext, TopLeft}}, state::AsyncState, ui::{self, Draw, Interact}, window::Window};
 
 mod start_dialog;
 mod play;
@@ -103,6 +103,15 @@ impl GameState {
                 play_state.process(delta_time);
                 save_state.process(play_state);
             }
+        }
+    }
+
+    pub fn other_event(&mut self, event:&mut OtherEvent) {
+        match self {
+            GameState::Start(start_dialog) => {
+                start_dialog.other_event(event);
+            },
+            GameState::Play(play_state, save_state) => {}
         }
     }
 }
