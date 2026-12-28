@@ -15,7 +15,7 @@ pub struct Connected<T:Context> {
 
 #[derive(HasContext)]
 pub enum ConnectedState<T:Context> {
-    Roomless(Layout<RoomlessItems<T>>),
+    Roomless(Layout<RoomlessItems<T>>, RoomCode),
     Roomful(Layout<RoomfulItems<T>>, RoomInfo),
 }
 
@@ -36,6 +36,7 @@ pub struct RoomlessItems<T:Context> {
     slider_e0: item!(SimpleSlider<T>),
     #[educe(Default=button("Join Room").into())]
     join_room_button: item!(SimpleButton<'static, T>),
+    room_not_found: item!(Option<Label<T>>),
 }
 
 fn digit_silder<T:Context>() -> SimpleSlider<T> {
@@ -56,6 +57,7 @@ fn roomless_layout<T:Context>() -> Layout<RoomlessItems<T>> {
         slider_e0+i,
         $space(10.),
         join_room_button+i,
+        room_not_found,
     })
 }
 
@@ -88,12 +90,12 @@ fn roomful_layout<T:Context>() -> Layout<RoomfulItems<T>> {
 
 impl<T:Context> Connected<T> {
     pub fn new(connection:Connection) -> Self {
-        Connected { state: ConnectedState::Roomless(roomless_layout()).into(), connection, you: None }
+        Connected { state: ConnectedState::Roomless(roomless_layout(), RoomCode(0)).into(), connection, you: None }
     }
 
     pub fn mouse_input(&mut self, input:&mut MouseInput, async_state:&mut AsyncState) -> Result<(), Error> {
         match &mut self.state {
-            ConnectedState::Roomless(l) => {
+            ConnectedState::Roomless(l, code) => {
                 if l.create_room_button.mouse_input(input) {
                     return self.connection.send(ClientMessage::CreateRoom, async_state);
                 }
@@ -102,8 +104,7 @@ impl<T:Context> Connected<T> {
                 l.slider_e1.mouse_input(input);
                 l.slider_e0.mouse_input(input);
                 if l.join_room_button.mouse_input(input) {
-                    let code = l.slider_e3.value() * 1000 + l.slider_e2.value() * 100 + l.slider_e1.value() * 10 + l.slider_e0.value();
-                    return self.connection.send(ClientMessage::JoinRoom(RoomCode(code as u32)), async_state);
+                    return self.connection.send(ClientMessage::JoinRoom(*code), async_state);
                 }
             }
             ConnectedState::Roomful(l, ..) => {
@@ -121,15 +122,21 @@ impl<T:Context> Connected<T> {
                 self.you = Some(you);
                 self.update_room();
             },
-            ServerMessage::RoomCreated(info) | ServerMessage::RoomJoined(info) => {
+            ServerMessage::RoomCreated(info)
+            | ServerMessage::RoomJoinAttempted(Some(info)) => {
                 self.state = ConnectedState::Roomful(roomful_layout(), info);
                 self.update_room();
             },
+            ServerMessage::RoomJoinAttempted(None) => {
+                if let ConnectedState::Roomless(layout, RoomCode(code)) = &mut self.state {
+                    layout.room_not_found = Some(Label::preset(format!("Room {code:04} not found"), STYLE)).into();
+                }
+            },
             ServerMessage::LeftRoom => {
-                self.state = ConnectedState::Roomless(roomless_layout());
+                self.state = ConnectedState::Roomless(roomless_layout(), RoomCode(0));
             },
             ServerMessage::RoomUpdate(info) => {
-                if let ConnectedState::Roomful(_, ref mut room_info) = self.state {
+                if let ConnectedState::Roomful(_, room_info) = &mut self.state {
                     *room_info = info;
                     self.update_room();
                 }
@@ -155,14 +162,14 @@ impl<T:Context> Connected<T> {
 impl<T:Context> Draw for Connected<T> {
     fn draw(&mut self, renderer:&mut Renderer, state:<Self::Ctx as Context>::State<'_>) {
         match &mut self.state {
-            ConnectedState::Roomless(l) => l.draw(renderer, state),
+            ConnectedState::Roomless(l, ..) => l.draw(renderer, state),
             ConnectedState::Roomful(l, ..) => l.draw(renderer, state),
         }
     }
 
     fn get_rect(&mut self, renderer:&mut Renderer) -> Option<Contexted<Rect, Self::Ctx>> {
         match &mut self.state {
-            ConnectedState::Roomless(l) => l.get_rect(renderer),
+            ConnectedState::Roomless(l, ..) => l.get_rect(renderer),
             ConnectedState::Roomful(l, ..) => l.get_rect(renderer),
         }
     }
@@ -171,7 +178,14 @@ impl<T:Context> Draw for Connected<T> {
 impl<T:Context> Interact for Connected<T> {
     fn mouse_moved(&mut self, input_state:&crate::input::InputState, state:<Self::Ctx as Context>::State<'_>) {
         match &mut self.state {
-            ConnectedState::Roomless(l) => l.mouse_moved(input_state, state),
+            ConnectedState::Roomless(l, code) => {
+                l.mouse_moved(input_state, state);
+                let new_code = RoomCode((l.slider_e3.value() * 1000 + l.slider_e2.value() * 100 + l.slider_e1.value() * 10 + l.slider_e0.value()) as u32);
+                if *code != new_code {
+                    *code = new_code;
+                    l.room_not_found = None.into();
+                }
+            },
             ConnectedState::Roomful(l, ..) => l.mouse_moved(input_state, state),
         }
     }

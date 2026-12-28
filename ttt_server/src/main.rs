@@ -140,7 +140,7 @@ impl State {
             },
             ClientMessage::JoinRoom(code) => {
                 let Some(room) = self.room_codes.get(&code).and_then(|key| self.rooms.get_mut(*key))
-                else { return Some(ServerMessage::Error("Room not found".into())) };
+                else { return Some(ServerMessage::RoomJoinAttempted(None)) };
                 if room.players.contains(&client.key) { return Some(ServerMessage::Error("Already in that room".into())) }
                 client.room = Some(room.key);
                 room.players.push(client.key);
@@ -148,7 +148,7 @@ impl State {
                 let joiner = client.key;
                 let info = room.info(&self.clients);
                 update_room_pred(room, |k| k != joiner, &mut self.clients, &mut self.tx).await;
-                Some(ServerMessage::RoomJoined(info))
+                Some(ServerMessage::RoomJoinAttempted(Some(info)))
             },
             ClientMessage::LeaveRoom => {
                 let Some(room_key) = client.room else { return Some(ServerMessage::Error("Not in a room".into())) };

@@ -22,7 +22,7 @@ pub enum ClientMessage {
 pub enum ServerMessage {
     YouAre(PlayerInfo),
     RoomCreated(RoomInfo),
-    RoomJoined(RoomInfo),
+    RoomJoinAttempted(Option<RoomInfo>),
     RoomUpdate(RoomInfo),
     LeftRoom,
     Error(String),
