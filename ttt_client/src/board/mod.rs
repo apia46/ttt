@@ -146,6 +146,12 @@ impl BoardState {
         self.board.expand_or_create().further[Direction::MM] = previous;
     }
 
+    pub fn unexpand(&mut self) {
+        self.layers -= 1;
+        let previous = std::mem::take(&mut self.board.expand_or_create().further[Direction::MM]);
+        self.board = previous;
+    }
+
     #[must_use]
     pub fn iter_terminal_visible<T:Clone, I, R>(&self, initialise:I, recurse:R) -> BoardIterator<'_, T, I, R>
     where I: FnOnce() -> T + Copy, R: Fn(&T, Direction, &LayerState) -> T {

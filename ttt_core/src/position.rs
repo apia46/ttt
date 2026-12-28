@@ -28,6 +28,10 @@ impl Position {
         Some(Position(self.0[..self.0.len() - 1].iter().copied().collect()))
     }
 
+    pub fn prepend(&self, direction:Direction) -> Position {
+        Position([direction].iter().chain(&self.0).copied().collect())
+    }
+
     #[must_use]
     pub fn without(&self, index:usize) -> Option<Position> {
         if self.0.len() == 0 { return None }

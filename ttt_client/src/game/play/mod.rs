@@ -153,9 +153,9 @@ impl PlayState {
         }
     }
 
-    fn try_undo(&mut self) {
+    fn try_undo(&mut self, camera:&mut Camera, window:&Window) {
         let Some(undo) = self.undo_state.undo_stack.pop() else { return };
-        undo.apply(self);
+        undo.apply(self, camera, window);
         self.update();
     }
 
@@ -220,10 +220,11 @@ impl PlayState {
     }
 
     pub fn expand_prompt_resolved(&mut self, position:Position, expand:bool) {
-        self.state = PlayStateState::Play;
-        if expand { self.board.expand(); }
-        else { self.expand_denied = true; }
+        let PlayStateState::ExpandPrompt(prompt) = std::mem::replace(&mut self.state, PlayStateState::Play) else { panic!() };
+        let pre_expand_domain = if expand { self.board.expand(); Some(self.domain.expand()) }
+        else { self.expand_denied = true; None };
         self.set_domain(if expand { position } else { position.without(0).unwrap() });
+        if let Some(domain) = pre_expand_domain { self.undo_state.expanded(domain, prompt); }
     }
 
     /// turn should have progressed at this point
@@ -257,7 +258,7 @@ impl PlayState {
     #[must_use]
     pub fn mouse_input(&mut self, input_state:&InputState, input:&mut MouseInput, window:&Window, camera:&mut Camera) -> Option<Outcome> {
         if self.bottom_right_buttons.home_button.mouse_input(input) { camera.home(window); }
-        if self.bottom_right_buttons.undo_button.mouse_input(input) { self.try_undo(); }
+        if self.bottom_right_buttons.undo_button.mouse_input(input) { self.try_undo(camera, window); }
         if self.bottom_right_buttons.save_button.mouse_input(input) { return Some(Outcome::Save) }
         if self.bottom_right_buttons.save_and_exit_button.mouse_input(input) { return Some(Outcome::SaveAndExit) }
         if self.bottom_right_buttons.exit_button.mouse_input(input) { return Some(Outcome::GameEnd) }

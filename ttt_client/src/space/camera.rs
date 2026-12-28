@@ -137,5 +137,11 @@ impl Camera {
         self.scale /= 3.;
         self.home(window);
     }
+
+    pub fn untriple(&mut self, window:&Window) {
+        self.pos = (self.pos.to_vec2() * 3.).to_point();
+        self.scale *= 3.;
+        self.home(window);
+    }
 }
 
