@@ -2,7 +2,7 @@
 A natural extension to the rules of https://en.wikipedia.org/wiki/Ultimate_tic-tac-toe, to an arbitrary number of layers.<p>
 My second attempt at doing this. See https://apia46.itch.io/tictactoe for the first.
 ## How to run
-The latest release should have a "ttt-windows.exe" and a "ttt-linux".
+The latest release should have a `ttt-windows.exe` and a `ttt-linux`.
 Find the appropriate one, and run it. The windows version should work on windows 11 and the linux version should work anywhere.
 Dynamically linked libraries may be missing in either case, but I don't really know which ones are needed, sorry.
 ## Controls
@@ -26,3 +26,13 @@ You cannot move in a filled board, even if it is within the domain and there is 
 An N-layered game ends when either player makes a layer N move, or if the layer N board is tied.
 
 <img width="1834" height="1024" alt="explanation" src="https://github.com/user-attachments/assets/93403b46-a766-4cb7-a5b4-b2258782ac5c" />
+
+## Why?
+This is a game that I invented after finding out about and playing Ultimate Tic Tac Toe.
+I haven't seen it played anywhere else, though I suspect I am not the first to invent this.
+I made this application to be able to play IRTTT with my online friends.
+## Online
+Online mode requires an internet connection, obviously.
+In the case that the server (`wss://apia.encodeco.de/ttt`) is down, or you are trying to test an old version of the client and things appear to be broken,
+you can set up a local server with the `ttt-server-linux` file in the release.
+By default, the server will run at `ws://127.0.0.1:8032`.
