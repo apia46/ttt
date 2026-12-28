@@ -30,7 +30,9 @@ An N-layered game ends when either player makes a layer N move, or if the layer 
 ## Why?
 This is a game that I invented after finding out about and playing Ultimate Tic Tac Toe.
 I haven't seen it played anywhere else, though I suspect I am not the first to invent this.
-I made this application to be able to play IRTTT with my online friends.
+I made this application to be able to play IRTTT with my online friends,
+and also to test out ways of developing UIs and games with Rust,
+and also to learn more about networking.
 ## Online
 Online mode requires an internet connection, obviously.
 In the case that the server (`wss://apia.encodeco.de/ttt`) is down, or you are trying to test an old version of the client and things appear to be broken,
