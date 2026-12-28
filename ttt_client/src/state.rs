@@ -1,5 +1,6 @@
 use std::{sync::Arc, time::{Duration, Instant}};
 
+use rustls::{ClientConfig, RootCertStore};
 use tokio::runtime::Runtime;
 use winit::event_loop::EventLoopProxy;
 
@@ -20,7 +21,19 @@ impl State {
             start_time: Instant::now(),
             input_state: Default::default(),
             render_state: Default::default(),
-            async_state: AsyncState { runtime: Arc::new(Runtime::new().unwrap()), event_loop_proxy: proxy },
+            async_state: AsyncState { 
+                runtime: Arc::new(Runtime::new().unwrap()),
+                event_loop_proxy: proxy,
+                // why is this so much config
+                rustls_config: Arc::new(
+                    ClientConfig::builder_with_provider(
+                        Arc::new(rustls::crypto::ring::default_provider())
+                    ).with_safe_default_protocol_versions().unwrap()
+                    .with_root_certificates(RootCertStore {
+                        roots: webpki_roots::TLS_SERVER_ROOTS.into()
+                    }).with_no_client_auth()
+                ),
+            },
             camera: Default::default(),
             game_state: Default::default(),
         }
@@ -39,5 +52,6 @@ impl State {
 pub struct AsyncState {
     pub runtime: Arc<Runtime>,
     pub event_loop_proxy: EventLoopProxy<OtherEvent>,
+    pub rustls_config: Arc<ClientConfig>,
 }
 

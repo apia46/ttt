@@ -3,6 +3,7 @@ use std::{collections::HashMap, net::SocketAddr};
 use futures_util::{SinkExt, StreamExt, stream::{SplitSink, SplitStream}};
 use slotmap::SlotMap;
 use tokio::{net::{TcpListener, TcpStream}, sync::mpsc::Sender};
+use tokio_rustls::{TlsAcceptor, rustls::{self, ServerConfig}};
 use tokio_tungstenite::{WebSocketStream, accept_async, tungstenite::{self, Error}};
 use ttt_core::comm::{ClientKey, ClientMessage, PlayerInfo, RoomCode, RoomInfo, RoomKey, ServerMessage};
 
@@ -55,7 +56,12 @@ struct State {
 }
 
 async fn new_connections_listener(tx:Sender<Message>) {
-    let listener = TcpListener::bind("127.0.0.1:8030").await.unwrap();
+    let listener = TcpListener::bind("127.0.0.1:8032").await.unwrap();
+    /*let config = Arc::new(ServerConfig::builder_with_provider(rustls::crypto::ring::default_provider())
+        .with_safe_default_protocol_versions().unwrap()
+        .with_no_client_auth()
+        .with_single_cert(, key_der)
+    );*/
     loop {
         let Ok((stream, addr)) = listener.accept().await else { continue };
         let Ok(ws) = accept_async(stream).await else { continue };

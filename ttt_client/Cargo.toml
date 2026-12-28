@@ -13,25 +13,24 @@ log = "0.4.34"
 parlance = { version = "0.1.1", features = ["bytemuck"] }
 parley = "0.12.0"
 pollster = "1.0.1"
-skrifa = "0.49.0"
 vello = "0.11.0"
 wgpu = "30.0.1"
 winit = "0.30.13"
 num-traits = "0.2.19"
 vello_common = "0.4.0"
-rfd = "0.18.0"
 serde = { version = "1.0.229", features = ["derive"] }
 postcard = { version = "1.2.0", features = ["use-std"], default-features = false }
 anyhow = "1.0.105"
-dirs-next = "2.0.0"
 directories = "6.0.0"
 either = "1.19.0"
 jiff = { version = "1.1.1", features = ["serde"] }
 num_enum = "0.7.6"
 open = "5.4.5"
 replace_with = "0.1.8"
-tokio-tungstenite = "0.30.0"
+tokio-tungstenite = { version = "0.30.0", features = ["rustls-tls-native-roots"] }
 tokio = { version = "1.55.0", features = ["full"] }
 futures-util = "0.3.34"
 toml = "1.2.3"
+rustls = { version = "0.23.49", features = ["log", "logging", "ring", "std", "tls12"], default-features = false }
+webpki-roots = "1.0.12"
 

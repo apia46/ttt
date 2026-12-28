@@ -12,7 +12,7 @@ use vello::kurbo::{Point, Rect, Size};
 mod connected;
 mod player_widget;
 
-use crate::{app::OtherEvent, game::{STYLE, start_dialog::online::connected::Connected}, input::{InputState, MouseInput}, render::Renderer, space::{Context, Space}, state::AsyncState, ui::{Draw, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, label::Label, layout::{Layout, item}}};
+use crate::{app::OtherEvent, game::{STYLE, start_dialog::online::connected::Connected}, input::{InputState, MouseInput}, render::Renderer, save::CONFIG, space::{Context, Space}, state::AsyncState, ui::{Draw, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, label::Label, layout::{Layout, item}}};
 
 const MIN_SIZE:Size = Size::new(300., 0.);
 
@@ -78,7 +78,7 @@ type ConnectResult = Result<(WebSocket, Response), Error>;
 impl<T:Context> OnlineSettings<T> {
     pub fn new(async_state:&mut AsyncState) -> Self {
         let guard = async_state.runtime.enter();
-        let handle = tokio::spawn(tokio_tungstenite::connect_async("ws://127.0.0.1:8030"));
+        let handle = tokio::spawn(tokio_tungstenite::connect_async_tls_with_config(CONFIG.server_url.clone(), None, false, Some(tokio_tungstenite::Connector::Rustls(async_state.rustls_config.clone()))));
         drop(guard);
         OnlineSettings::Connecting(connecting_settings(), handle)
     }

@@ -19,23 +19,26 @@ static SAVES_PATH:LazyLock<PathBuf> = LazyLock::new(|| {
 static CONFIG_PATH:LazyLock<PathBuf> = LazyLock::new(|| {
     let mut path = PathBuf::from(DIRS.config_local_dir());
     std::fs::create_dir_all(&path).unwrap();
-    path.push("config.yaml");
+    path.push("config.toml");
     path
 });
+
+pub static CONFIG:LazyLock<Config> = LazyLock::new(|| Config::new() );
 
 #[derive(Serialize, Deserialize)]
 pub struct Config {
     #[serde(default="default_server_url")]
-    server_url: String,
+    pub server_url: String,
 }
 
 fn default_server_url() -> String {
-    "ws://apia.encodeco.de/ttt".into()
+    //"wss://apia.encodeco.de/ttt".into()
+    "ws://127.0.0.1:8032".into()
 }
 
 impl Config {
-    pub fn new() -> Self {
-        let mut file = File::options().write(true).create(true).open(&*CONFIG_PATH).unwrap();
+    fn new() -> Self {
+        let mut file = File::options().read(true).write(true).create(true).open(&*CONFIG_PATH).unwrap();
         let mut bytes = vec![];
         file.read(&mut bytes).unwrap();
         let config = toml::from_slice(&bytes).unwrap();
