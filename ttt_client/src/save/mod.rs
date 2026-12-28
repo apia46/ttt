@@ -32,8 +32,7 @@ pub struct Config {
 }
 
 fn default_server_url() -> String {
-    //"wss://apia.encodeco.de/ttt".into()
-    "ws://127.0.0.1:8032".into()
+    if cfg!(debug_assertions) { "ws://127.0.0.1:8032" } else { "wss://apia.encodeco.de/ttt" }.into()
 }
 
 impl Config {
@@ -53,7 +52,7 @@ pub struct SaveState {
     start_time: Timestamp,
 }
 
-pub fn open_config_directory() -> anyhow::Result<()> {
+pub fn open_config_file() -> anyhow::Result<()> {
     Ok(open::that_detached(&*CONFIG_PATH)?)
 }
 

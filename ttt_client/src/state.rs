@@ -27,7 +27,10 @@ impl State {
                 // why is this so much config
                 rustls_config: Arc::new(
                     ClientConfig::builder_with_provider(
-                        Arc::new(rustls::crypto::ring::default_provider())
+                        Arc::new(
+                        #[allow(deprecated, reason = "couldnt get the aws one to compile. might try again later")]
+                            rustls::crypto::ring::default_provider()
+                        )
                     ).with_safe_default_protocol_versions().unwrap()
                     .with_root_certificates(RootCertStore {
                         roots: webpki_roots::TLS_SERVER_ROOTS.into()

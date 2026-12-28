@@ -38,6 +38,8 @@ struct Items<T:Context> {
     load_buttons: item!(MaybeLoadButtons<T>),
     #[educe(Default=open_saves_directory_button().into())]
     open_saves_directory_button: item!(SimpleButton<'static, T>),
+    #[educe(Default=open_config_file_button().into())]
+    open_config_file_button: item!(SimpleButton<'static, T>),
 }
 
 type MaybeTimerSettings<T> = Option<Layout<TimerSettings<T>>>;
@@ -69,6 +71,7 @@ fn layout<T:Context>() -> Layout<Items<T>> {
         $cont::vert(20.) {
             load_buttons+i,
             open_saves_directory_button+i,
+            open_config_file_button+i
         }
     })
 }
@@ -127,6 +130,13 @@ fn open_saves_directory_button<T:Context>() -> SimpleButton<'static, T> {
     })
 }
 
+fn open_config_file_button<T:Context>() -> SimpleButton<'static, T> {
+    SimpleButton::new(NewSimpleButtonArgs {
+        rect: Contexted::from_center_size(Point::ZERO.wrapped(), Size::new(200., 50.).wrapped()),
+        text: "Open config file", style: STYLE.into(), disabled: false
+    })
+}
+
 pub enum Outcome<'a> {
     New, LoadFromFile(&'a Path)
 }
@@ -181,6 +191,11 @@ impl<T:Context> StartDialog<T> {
         self.layout.domain_switch.mouse_input(input);
         if self.layout.open_saves_directory_button.mouse_input(input) {
              if let Err(e) = save::open_saves_directory() {
+                println!("{e:?}");
+             }
+        }
+        if self.layout.open_config_file_button.mouse_input(input) {
+             if let Err(e) = save::open_config_file() {
                 println!("{e:?}");
              }
         }
