@@ -28,8 +28,7 @@ impl State {
                 rustls_config: Arc::new(
                     ClientConfig::builder_with_provider(
                         Arc::new(
-                        #[allow(deprecated, reason = "couldnt get the aws one to compile. might try again later")]
-                            rustls::crypto::ring::default_provider()
+                            rustls::crypto::aws_lc_rs::default_provider()
                         )
                     ).with_safe_default_protocol_versions().unwrap()
                     .with_root_certificates(RootCertStore {

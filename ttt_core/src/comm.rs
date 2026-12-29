@@ -9,6 +9,8 @@ pub struct RoomCode(pub u32);
 
 new_key_type! { pub struct RoomKey; }
 
+new_key_type! { pub struct MatchKey; }
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum ClientMessage {
     WhoAmI,
@@ -16,6 +18,8 @@ pub enum ClientMessage {
     JoinRoom(RoomCode),
     LeaveRoom,
     Error(String),
+    // true for new/accept, false for cancel/decline
+    Challenge(ClientKey, bool),
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -25,6 +29,9 @@ pub enum ServerMessage {
     RoomJoinAttempted(Option<RoomInfo>),
     RoomUpdate(RoomInfo),
     LeftRoom,
+    // true for new/accept, false for cancel/decline
+    Challenged(ClientKey, bool),
+    EnterMatch(MatchInfo),
     Error(String),
 }
 
@@ -39,5 +46,15 @@ pub struct RoomInfo {
 pub struct PlayerInfo {
     pub key: ClientKey,
     pub name: String,
+    pub state: PlayerState
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub enum PlayerState { Ready, InGame }
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct MatchInfo {
+    pub key: MatchKey,
+    pub players: [ClientKey; 2],
 }
 

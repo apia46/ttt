@@ -19,10 +19,9 @@
         pkg-config
         fontconfig
         glibc
-        pkgsCross.mingw-msvcrt-x86_64.windows.pthreads
-        pkgsCross.mingw-msvcrt-x86_64.stdenv.cc
+        clang
+        llvm
       ];
-      #]);
     };
   }
 	

@@ -20,6 +20,7 @@ struct Room {
     key: RoomKey,
     code: RoomCode,
     players: Vec<ClientKey>,
+    challenges: Vec<(ClientKey, ClientKey)>, // (a,b): a challenging b
 }
 
 #[derive(Debug)]
@@ -131,7 +132,9 @@ impl State {
             },
             ClientMessage::CreateRoom => {
                 let code = new_room_code(&mut self.room_codes);
-                let key = self.rooms.insert_with_key(|key| Room { key, code, players: vec![client.key] });
+                let key = self.rooms.insert_with_key(|key| Room {
+                    key, code, players: vec![client.key], challenges: vec![],
+                });
                 let room = &self.rooms[key];
                 self.room_codes.insert(code, key);
                 client.room = Some(key);
@@ -161,7 +164,10 @@ impl State {
                     self.room_codes.remove(&room.code);
                 }
                 Some(ServerMessage::LeftRoom)
-            }
+            },
+            ClientMessage::Challenge(who, what) => {
+                None
+            },
             ClientMessage::Error(e) => {
                 println!("client error: {e}");
                 None

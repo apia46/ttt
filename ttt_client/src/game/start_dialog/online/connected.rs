@@ -141,7 +141,8 @@ impl<T:Context> Connected<T> {
                     self.update_room();
                 }
             }
-            ServerMessage::Error(e) => return Err(e)
+            ServerMessage::Error(e) => return Err(e),
+            _ => {}
         }
         Ok(())
     }
