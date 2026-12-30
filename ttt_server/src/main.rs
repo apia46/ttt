@@ -1,58 +1,29 @@
-use std::{collections::HashMap, net::SocketAddr};
+use std::collections::{HashMap, HashSet};
 
-use futures_util::{SinkExt, StreamExt, stream::{SplitSink, SplitStream}};
-use slotmap::SlotMap;
+use enum_ref::EnumRef;
+use futures_util::{StreamExt, stream::SplitStream};
 use tokio::{net::{TcpListener, TcpStream}, sync::mpsc::Sender};
-use tokio_tungstenite::{WebSocketStream, accept_async, tungstenite::{self, Error}};
-use ttt_core::comm::{ClientKey, ClientMessage, PlayerInfo, RoomCode, RoomInfo, RoomKey, ServerMessage};
+use tokio_tungstenite::{WebSocketStream, accept_async, tungstenite::{self}};
+use ttt_core::comm::{ClientKey, ClientMessage, PlayerState, RoomCode, RoomKey, ServerMessage, ServerMessageRef};
 
-use crate::names::random_name;
+use crate::{names::random_name, types::{Account, Accounts, Client, Clients, Connection, Match, Matches, Room, RoomCodes, Rooms}};
 
+mod types;
 mod names;
-
-struct Connection {
-    ws: WebSocketStream<TcpStream>,
-    addr: SocketAddr,
-}
-
-#[derive(Debug)]
-struct Room {
-    key: RoomKey,
-    code: RoomCode,
-    players: Vec<ClientKey>,
-    challenges: Vec<(ClientKey, ClientKey)>, // (a,b): a challenging b
-}
-
-#[derive(Debug)]
-struct Client {
-    key: ClientKey,
-    name: String,
-    addr: SocketAddr,
-    sink: SplitSink<WebSocketStream<TcpStream>, tungstenite::Message>,
-    room: Option<RoomKey>,
-}
-
-impl Client {
-    async fn send(&mut self, message:&ServerMessage) -> Result<(), Error> {
-        let bytes = (postcard::to_stdvec(message).unwrap()).into();
-        self.sink.send(tungstenite::Message::Binary(bytes)).await
-    }
-}
-
-enum Message {
-    NewConnection(Connection),
-    ConnectionLost(ClientKey),
-    ClientMessage(ClientKey, ClientMessage),
-}
-
-type RoomCodes = HashMap<RoomCode, RoomKey>;
-type Clients = SlotMap<ClientKey, Client>;
 
 struct State {
     tx: Sender<Message>,
-    rooms: SlotMap<RoomKey, Room>,
+    rooms: Rooms,
     room_codes: RoomCodes,
+    accounts: Accounts,
     clients: Clients,
+    matches: Matches,
+}
+
+pub enum Message {
+    NewConnection(Connection),
+    ConnectionLost(ClientKey),
+    ClientMessage(ClientKey, ClientMessage),
 }
 
 async fn new_connections_listener(tx:Sender<Message>) {
@@ -81,7 +52,11 @@ async fn client_listener(mut source:SplitStream<WebSocketStream<TcpStream>>, key
 #[tokio::main]
 async fn main() -> std::io::Result<!> {
     let (tx, mut rx) = tokio::sync::mpsc::channel::<Message>(256);
-    let mut state = State { tx, rooms: Default::default(), room_codes: Default::default(), clients: Default::default() };
+    let mut state = State {
+        tx, rooms: Rooms::with_key(), room_codes: RoomCodes::new(),
+        clients: Clients::with_key(), matches: Matches::with_key(),
+        accounts: Accounts::with_key()
+    };
 
     let tx = state.tx.clone();
     tokio::spawn(new_connections_listener(tx));
@@ -99,15 +74,18 @@ impl State {
             Message::NewConnection(connection) => {
                 let Connection { ws, addr } = connection;
                 let (sink, source) = ws.split();
-                let name = random_name();
-                let key = self.clients.insert_with_key(|key| Client { key, name: name.into(), addr, sink, room: None });
+                let key = self.clients.insert_with_key(|key| {
+                    let account = self.accounts.insert_with_key(|key|
+                        Account::new(key, random_name().into())
+                    );
+                    Client { key, account, addr, sink, state: PlayerState::Ready }
+                });
                 tokio::spawn(client_listener(source, key, self.tx.clone()));
                 let client_count = self.clients.len();
                 println!("conn: {addr}; clients: {client_count}");
             },
             Message::ConnectionLost(key) => {
-                self.handle_client_message(key, ClientMessage::LeaveRoom).await;
-                if let Some(client) = self.clients.remove(key) {
+                if let Some(client) = self.clients.get_mut(key) {
                     let addr = client.addr;
                     let client_count = self.clients.len();
                     println!("disc: {addr}; clients: {client_count}");
@@ -116,57 +94,102 @@ impl State {
             Message::ClientMessage(client, message) => {
                 if let Some(response) = self.handle_client_message(client, message).await
                     && let Some(client) = self.clients.get_mut(client) {
-                    if client.send(&response).await.is_err() {
-                        self.tx.send(Message::ConnectionLost(client.key)).await.unwrap();
-                    }
+                    client.send(response.as_ref(), &mut self.tx).await;
                 }
             },
         }
     }
 
+    async fn kick_from_room(&mut self, client:ClientKey) -> Option<()> {
+        let client = self.clients.get_mut(client)?;
+        let account = &mut self.accounts[client.account];
+        let room = self.rooms.get_mut(account.room.take()?)?;
+        let count = room.players.extract_if(.., |k| *k == client.key).count();
+        match count {
+            0 => return None,
+            1 => {},
+            c @ 2.. => { println!("weird: {client:?} was in room {c} times"); }
+        }
+        update_room_pred(room, |_| true, &mut self.clients, &mut self.accounts, &mut self.tx).await;
+        if room.players.len() == 0 {
+            let room = room.key;
+            let room = self.rooms.remove(room).unwrap();
+            self.room_codes.remove(&room.code);
+        }
+        Some(())
+    }
+
     async fn handle_client_message(&mut self, client:ClientKey, message:ClientMessage) -> Option<ServerMessage> {
         let client = self.clients.get_mut(client)?;
+        let account = &mut self.accounts[client.account];
         match message {
             ClientMessage::WhoAmI => {
-                Some(ServerMessage::YouAre(client.info()))
+                Some(ServerMessage::YouAre(client.info(account), account.reconnect_id))
             },
             ClientMessage::CreateRoom => {
                 let code = new_room_code(&mut self.room_codes);
                 let key = self.rooms.insert_with_key(|key| Room {
-                    key, code, players: vec![client.key], challenges: vec![],
+                    key, code, players: vec![client.key], challenges: HashSet::new(),
                 });
-                let room = &self.rooms[key];
+                let mut room = &self.rooms[key];
                 self.room_codes.insert(code, key);
-                client.room = Some(key);
+                if let Some(_) = account.room.take() {
+                    let account = client.account;
+                    let client = client.key;
+                    self.kick_from_room(client).await;
+                    self.accounts[account].room = Some(key);
+                    room = &self.rooms[key];
+                } else {
+                    account.room = Some(key);
+                }
                 println!("room created at {code:?}, {key:?}");
-                Some(ServerMessage::RoomCreated(room.info(&self.clients)))
+                Some(ServerMessage::RoomCreated(room.info(&self.clients, &self.accounts)))
             },
             ClientMessage::JoinRoom(code) => {
                 let Some(room) = self.room_codes.get(&code).and_then(|key| self.rooms.get_mut(*key))
                 else { return Some(ServerMessage::RoomJoinAttempted(None)) };
                 if room.players.contains(&client.key) { return Some(ServerMessage::Error("Already in that room".into())) }
-                client.room = Some(room.key);
+                account.room = Some(room.key);
                 room.players.push(client.key);
 
                 let joiner = client.key;
-                let info = room.info(&self.clients);
-                update_room_pred(room, |k| k != joiner, &mut self.clients, &mut self.tx).await;
+                let info = room.info(&self.clients, &self.accounts);
+                update_room_pred(room, |k| k != joiner, &mut self.clients, &mut self.accounts, &mut self.tx).await;
                 Some(ServerMessage::RoomJoinAttempted(Some(info)))
             },
             ClientMessage::LeaveRoom => {
-                let Some(room_key) = client.room else { return Some(ServerMessage::Error("Not in a room".into())) };
-                let Some(room) = self.rooms.get_mut(room_key) else {return Some(ServerMessage::Error("Room doesn't exist".into())) };
-                client.room = None;
-                room.players.extract_if(.., |k| *k == client.key).for_each(drop);
-                update_room_pred(room, |_| true, &mut self.clients, &mut self.tx).await;
-                if room.players.len() == 0 {
-                    let room = self.rooms.remove(room_key).unwrap();
-                    self.room_codes.remove(&room.code);
-                }
-                Some(ServerMessage::LeftRoom)
+                let client = client.key;
+                self.kick_from_room(client).await.and(Some(ServerMessage::LeftRoom))
             },
             ClientMessage::Challenge(who, what) => {
-                None
+                let Some(room_key) = account.room else { return Some(ServerMessage::Error("Not in a room".into())) };
+                let Some(room) = self.rooms.get_mut(room_key) else {return Some(ServerMessage::Error("Room doesn't exist".into())) };
+                // if the challengee disconnected or something
+                if room.players.iter().find(|k| **k == who).is_none() { return None }
+                if client.key == who {return Some(ServerMessage::Error("Can't challenge yourself, silly".into())) }
+                // reborrow disjointly; we just checked that they were different (could be faster with unsafe)
+                let key = client.key;
+                let Some([client, other]) = self.clients.get_disjoint_mut([key, who]) else { return Some(ServerMessage::Error("Challengee doesn't exist".into())) };
+                if what {
+                    if room.challenges.get(&(key, who)).is_some() { return None } // already challening
+                    other.send(ServerMessageRef::ChallengedBy(&key, &true), &mut self.tx).await;
+                    if room.challenges.remove(&(who, key)) {
+                        client.send(ServerMessageRef::Challenged(&who, &true), &mut self.tx).await;
+                        // two challenges received; start match
+                        let match_key = self.matches.insert_with_key(|match_key| {
+                            Match { key: match_key, players: [client.account, other.account] }
+                        });
+                        let new_match = &self.matches[match_key];
+                        let info = new_match.info();
+                        other.send(ServerMessageRef::EnterMatch(&info), &mut self.tx).await;
+                        return Some(ServerMessage::EnterMatch(info));
+                    } else { room.challenges.insert((key, who)); }
+                } else {
+                    if room.challenges.remove(&(key, who)) | room.challenges.remove(&(who, key)) {
+                        other.send(ServerMessageRef::ChallengedBy(&key, &false), &mut self.tx).await;
+                    }
+                }
+                Some(ServerMessage::Challenged(who, what))
             },
             ClientMessage::Error(e) => {
                 println!("client error: {e}");
@@ -176,37 +199,15 @@ impl State {
     }
 }
 
-async fn update_room_pred(room:&Room, pred:impl Fn(ClientKey)->bool, clients:&mut Clients, tx:&mut Sender<Message>) {
-    let info = room.info(clients);
+async fn update_room_pred(room:&Room, pred:impl Fn(ClientKey)->bool, clients:&mut Clients, accounts:&mut Accounts, tx:&mut Sender<Message>) {
+    let info = room.info(clients, accounts);
     for player in &room.players {
         if !(pred)(*player) { continue; }
-            if clients[*player].send(&ServerMessage::RoomUpdate(info.clone())).await.is_err() {
-                tx.send(Message::ConnectionLost(*player)).await.unwrap();
-            }
+            clients[*player].send(ServerMessageRef::RoomUpdate(&info), tx).await;
         }
 }
 
-impl Room {
-    fn info(&self, clients:&Clients) -> RoomInfo {
-        RoomInfo {
-            key: self.key, code: self.code,
-            players: self.players.iter().copied().map(|key| {
-                let client = &clients[key];
-                PlayerInfo {
-                    key, name: client.name.clone(),
-                }
-            }).collect()
-        }
-    }
-}
-
-impl Client {
-    fn info(&self) -> PlayerInfo {
-        PlayerInfo { key: self.key, name: self.name.clone() }
-    }
-}
-
-fn new_room_code(room_codes: &mut RoomCodes) -> RoomCode {
+fn new_room_code(room_codes: &mut HashMap<RoomCode, RoomKey>) -> RoomCode {
     loop {
         let code = RoomCode(rand::random_range(0..=9999));
         if room_codes.get(&code).is_some() { continue; }

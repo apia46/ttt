@@ -1,7 +1,11 @@
+use enum_ref::EnumRef;
 use serde::{Deserialize, Serialize};
 use slotmap::new_key_type;
+use uuid::Uuid;
 
 new_key_type! { pub struct ClientKey; }
+
+new_key_type! { pub struct AccountKey; }
 
 // 0000-9999 for now
 #[derive(PartialEq, Eq, Hash, Clone, Copy, Serialize, Deserialize, Debug)]
@@ -22,18 +26,22 @@ pub enum ClientMessage {
     Challenge(ClientKey, bool),
 }
 
+#[derive(EnumRef)]
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[enum_ref(Serialize)]
 pub enum ServerMessage {
-    YouAre(PlayerInfo),
+    YouAre(PlayerInfo, Uuid),
     RoomCreated(RoomInfo),
     RoomJoinAttempted(Option<RoomInfo>),
     RoomUpdate(RoomInfo),
     LeftRoom,
-    // true for new/accept, false for cancel/decline
     Challenged(ClientKey, bool),
+    ChallengedBy(ClientKey, bool),
     EnterMatch(MatchInfo),
     Error(String),
 }
+
+pub type ServerMessageRef<'a> = <ServerMessage as EnumRef>::Ref<'a>;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct RoomInfo {
@@ -44,17 +52,18 @@ pub struct RoomInfo {
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct PlayerInfo {
+    pub account: AccountKey,
     pub key: ClientKey,
     pub name: String,
     pub state: PlayerState
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
 pub enum PlayerState { Ready, InGame }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct MatchInfo {
     pub key: MatchKey,
-    pub players: [ClientKey; 2],
+    pub players: [AccountKey; 2],
 }
 
