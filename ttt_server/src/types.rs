@@ -1,13 +1,15 @@
 use std::{collections::{HashMap, HashSet}, net::SocketAddr};
 
-use futures_util::{SinkExt, stream::SplitSink};
+use futures_util::{SinkExt, stream::{SplitSink, SplitStream}};
 use slotmap::SlotMap;
 use tokio::{net::TcpStream, sync::mpsc::Sender};
 use tokio_tungstenite::{WebSocketStream, tungstenite::{self}};
-use ttt_core::comm::{AccountKey, ClientKey, MatchInfo, MatchKey, PlayerInfo, PlayerState, RoomCode, RoomInfo, RoomKey, ServerMessageRef};
+use ttt_core::comm::{AccountKey, ClientKey, MatchInfo, MatchKey, PlayerInfo, RoomCode, RoomInfo, RoomKey, ServerMessageRef};
 use uuid::Uuid;
 
 use crate::Message;
+
+pub type Source = SplitStream<WebSocketStream<TcpStream>>;
 
 pub type Accounts = SlotMap<AccountKey, Account>;
 pub type Clients = SlotMap<ClientKey, Client>;
@@ -26,7 +28,6 @@ pub struct Client {
     pub account: AccountKey, // should always be valid
     pub addr: SocketAddr,
     pub sink: SplitSink<WebSocketStream<TcpStream>, tungstenite::Message>,
-    pub state: PlayerState,
 }
 
 #[derive(Debug, Clone)]
@@ -65,16 +66,16 @@ impl Client {
             key: self.key,
             account: account.key,
             name: account.name.clone(),
-            state: self.state
+            current_match: account.current_match,
         }
     }
 }
 
 impl Account {
-    pub fn new(key:AccountKey, name:String) -> Self {
+    pub fn new(key:AccountKey, name:String, reconnect_id:Uuid) -> Self {
         Account {
             key, name,
-            reconnect_id: Uuid::new_v4(),
+            reconnect_id,
             room: None,
             current_match: None,
         }

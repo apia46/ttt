@@ -1,12 +1,13 @@
 use std::collections::{HashMap, HashSet};
 
 use enum_ref::EnumRef;
-use futures_util::{StreamExt, stream::SplitStream};
-use tokio::{net::{TcpListener, TcpStream}, sync::mpsc::Sender};
-use tokio_tungstenite::{WebSocketStream, accept_async, tungstenite::{self}};
-use ttt_core::comm::{ClientKey, ClientMessage, PlayerState, RoomCode, RoomKey, ServerMessage, ServerMessageRef};
+use futures_util::StreamExt;
+use tokio::{net::TcpListener, sync::mpsc::Sender};
+use tokio_tungstenite::{accept_async, tungstenite::{self}};
+use ttt_core::comm::{ClientHello, ClientKey, ClientMessage, RoomCode, RoomKey, ServerHello, ServerMessage, ServerMessageRef};
+use uuid::Uuid;
 
-use crate::{names::random_name, types::{Account, Accounts, Client, Clients, Connection, Match, Matches, Room, RoomCodes, Rooms}};
+use crate::{names::random_name, types::{Account, Accounts, Client, Clients, Connection, Match, Matches, Room, RoomCodes, Rooms, Source}};
 
 mod types;
 mod names;
@@ -21,7 +22,7 @@ struct State {
 }
 
 pub enum Message {
-    NewConnection(Connection),
+    NewConnection(Connection, ClientHello),
     ConnectionLost(ClientKey),
     ClientMessage(ClientKey, ClientMessage),
 }
@@ -31,11 +32,25 @@ async fn new_connections_listener(tx:Sender<Message>) {
     loop {
         let Ok((stream, addr)) = listener.accept().await else { continue };
         let Ok(ws) = accept_async(stream).await else { continue };
-        tx.send(Message::NewConnection(Connection { ws, addr })).await.unwrap();
+        tokio::spawn(connection_establisher(Connection { ws, addr }, tx.clone()));
     }
 }
 
-async fn client_listener(mut source:SplitStream<WebSocketStream<TcpStream>>, key:ClientKey, tx:Sender<Message>) {
+async fn connection_establisher(mut connection:Connection, tx:Sender<Message>) {
+    while let Some(Ok(message)) = connection.ws.next().await {
+        match message {
+            tungstenite::Message::Binary(b) => {
+                if let Ok(hello) = postcard::from_bytes(&*b) {
+                    tx.send(Message::NewConnection(connection, hello)).await.unwrap();
+                    return
+                }
+            },
+            _ => {},
+        }
+    }
+}
+
+async fn client_listener(mut source:Source, key:ClientKey, tx:Sender<Message>) {
     while let Some(Ok(message)) = source.next().await {
         match message {
             tungstenite::Message::Binary(b) => {
@@ -71,16 +86,11 @@ async fn main() -> std::io::Result<!> {
 impl State {
     async fn handle_message(&mut self, message:Message) {
         match message {
-            Message::NewConnection(connection) => {
-                let Connection { ws, addr } = connection;
-                let (sink, source) = ws.split();
-                let key = self.clients.insert_with_key(|key| {
-                    let account = self.accounts.insert_with_key(|key|
-                        Account::new(key, random_name().into())
-                    );
-                    Client { key, account, addr, sink, state: PlayerState::Ready }
-                });
-                tokio::spawn(client_listener(source, key, self.tx.clone()));
+            Message::NewConnection(connection, hello) => {
+                let addr = connection.addr.clone();
+                let (response, source) = self.handle_client_hello(connection, hello).await;
+                let Some(info) = response.player_info() else { return };
+                tokio::spawn(client_listener(source, info.key, self.tx.clone()));
                 let client_count = self.clients.len();
                 println!("conn: {addr}; clients: {client_count}");
             },
@@ -119,13 +129,39 @@ impl State {
         Some(())
     }
 
+    async fn handle_client_hello(&mut self, connection:Connection, hello:ClientHello) -> (ServerHello, Source) {
+        let Connection { ws, addr } = connection;
+        let (sink, source) = ws.split();
+        (match hello {
+            ClientHello::CreateAccount => {
+                let reconnect_id = Uuid::new_v4();
+                let key = self.clients.insert_with_key(|key| {
+                    let account = self.accounts.insert_with_key(|key|
+                        Account::new(key, random_name().into(), reconnect_id)
+                    );
+                    Client { key, account, addr, sink }
+                });
+                let client = &self.clients[key];
+                let account = &self.accounts[client.account];
+                ServerHello::AccountCreated(client.info(account), reconnect_id)
+            },
+            ClientHello::Reconnect(account, reconnect_id) => {
+                ServerHello::ReconnectAttempted('a: {
+                    let Some(account) = self.accounts.get(account) else { break 'a None };
+                    if account.reconnect_id != reconnect_id { break 'a None }
+                    let key = self.clients.insert_with_key(|key|
+                        Client { key, account: account.key, addr, sink }
+                    );
+                    Some(self.clients[key].info(account))
+                })
+            }
+        }, source)
+    }
+
     async fn handle_client_message(&mut self, client:ClientKey, message:ClientMessage) -> Option<ServerMessage> {
         let client = self.clients.get_mut(client)?;
         let account = &mut self.accounts[client.account];
         match message {
-            ClientMessage::WhoAmI => {
-                Some(ServerMessage::YouAre(client.info(account), account.reconnect_id))
-            },
             ClientMessage::CreateRoom => {
                 let code = new_room_code(&mut self.room_codes);
                 let key = self.rooms.insert_with_key(|key| Room {

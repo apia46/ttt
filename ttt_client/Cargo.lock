@@ -651,6 +651,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "enum-ref"
+version = "0.2.0"
+source = "git+https://github.com/apia46/enum-ref.git#a0a6c944ad1b28ee05e63849397eabe319d51a1f"
+dependencies = [
+ "enum-ref-macro",
+]
+
+[[package]]
+name = "enum-ref-macro"
+version = "0.2.0"
+source = "git+https://github.com/apia46/enum-ref.git#a0a6c944ad1b28ee05e63849397eabe319d51a1f"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "env_filter"
 version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3013,10 +3031,12 @@ dependencies = [
 name = "ttt_core"
 version = "0.1.0"
 dependencies = [
+ "enum-ref",
  "kurbo",
  "num_enum",
  "serde",
  "slotmap",
+ "uuid",
 ]
 
 [[package]]
@@ -3087,6 +3107,18 @@ name = "utf_types"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
+
+[[package]]
+name = "uuid"
+version = "1.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "22fba122fa19a06b197404c06a270ca3f71336b6be37e3caacbb1f8060bd844b"
+dependencies = [
+ "getrandom 0.4.4",
+ "js-sys",
+ "serde_core",
+ "wasm-bindgen",
+]
 
 [[package]]
 name = "vello"

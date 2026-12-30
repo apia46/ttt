@@ -16,8 +16,19 @@ new_key_type! { pub struct RoomKey; }
 new_key_type! { pub struct MatchKey; }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+pub enum ClientHello {
+    CreateAccount,
+    Reconnect(AccountKey, Uuid),
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub enum ServerHello {
+    AccountCreated(PlayerInfo, Uuid),
+    ReconnectAttempted(Option<PlayerInfo>),
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum ClientMessage {
-    WhoAmI,
     CreateRoom,
     JoinRoom(RoomCode),
     LeaveRoom,
@@ -30,7 +41,6 @@ pub enum ClientMessage {
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[enum_ref(Serialize)]
 pub enum ServerMessage {
-    YouAre(PlayerInfo, Uuid),
     RoomCreated(RoomInfo),
     RoomJoinAttempted(Option<RoomInfo>),
     RoomUpdate(RoomInfo),
@@ -55,7 +65,7 @@ pub struct PlayerInfo {
     pub account: AccountKey,
     pub key: ClientKey,
     pub name: String,
-    pub state: PlayerState
+    pub current_match: Option<MatchKey>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug)]
@@ -65,5 +75,14 @@ pub enum PlayerState { Ready, InGame }
 pub struct MatchInfo {
     pub key: MatchKey,
     pub players: [AccountKey; 2],
+}
+
+impl ServerHello {
+    pub fn player_info(&self) -> Option<&PlayerInfo> {
+        match self {
+            ServerHello::AccountCreated(info, _) => Some(info),
+            ServerHello::ReconnectAttempted(info) => info.as_ref(),
+        }
+    }
 }
 
