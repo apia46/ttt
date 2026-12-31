@@ -201,10 +201,10 @@ impl<T:Context> StartDialog<T> {
         }
         if self.layout.start_button.mouse_input(input) { Some(Outcome::New) }
         else if let Ok(buttons) = self.layout.load_buttons.as_mut() {
-            'buttons: {
-                for button in buttons.buttons.as_mut() {
+            'a: {
+                for button in &mut buttons.buttons {
                     if button.mouse_input(input) {
-                        break 'buttons Some(Outcome::LoadFromFile(button.path()))
+                        break 'a Some(Outcome::LoadFromFile(button.path()))
                     }
                 }
                 None

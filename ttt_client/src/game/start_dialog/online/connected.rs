@@ -113,12 +113,21 @@ impl<T:Context> Connected<T> {
                 if l.leave_room_button.mouse_input(input) {
                     return self.connection.send(ClientMessage::LeaveRoom, async_state);
                 }
+                for player in &mut l.players {
+                    if let Some(what) = player.mouse_input(input) {
+                        return self.connection.send(
+                            ClientMessage::Challenge(player.key(), what),
+                            async_state
+                        )
+                    }
+                }
             },
         }
         Ok(())
     }
 
     pub fn server_message(&mut self, message:ServerMessage) -> Result<(), String> {
+        println!("{message:?}");
         match message {
             ServerMessage::RoomCreated(info)
             | ServerMessage::RoomJoinAttempted(Some(info)) => {

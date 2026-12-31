@@ -111,3 +111,30 @@ impl<T:DrawOffset> Positionable for Container<T> {
     }
 }
 
+impl<'a, T:DrawOffset> IntoIterator for &'a mut Container<T> {
+    type Item = &'a mut Item<T>;
+    type IntoIter = std::slice::IterMut<'a, Item<T>>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.items.iter_mut()
+    }
+}
+
+impl<'a, T:DrawOffset> IntoIterator for &'a Container<T> {
+    type Item = &'a Item<T>;
+    type IntoIter = std::slice::Iter<'a, Item<T>>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.items.iter()
+    }
+}
+
+impl<T:DrawOffset> IntoIterator for Container<T> {
+    type Item = Item<T>;
+    type IntoIter = std::vec::IntoIter<Item<T>>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.items.into_iter()
+    }
+}
+

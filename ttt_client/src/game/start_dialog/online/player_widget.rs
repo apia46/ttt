@@ -1,27 +1,39 @@
+use std::ops::DerefMut;
+
 use educe::Educe;
-use either::Either;
-use macros::{HasContext, make_layout};
+use macros::{Draw, HasContext, Interact, make_layout};
 use ttt_core::comm::{ClientKey, PlayerInfo};
 use vello::kurbo::{Point, Rect, Size};
 
-use crate::{game::STYLE, space::{Context, Space}, ui::{button::simple::{NewSimpleButtonArgs, SimpleButton}, label::Label, layout::{Layout, item}}};
+use crate::{game::STYLE, input::MouseInput, space::{Context, Space}, ui::{button::simple::{NewSimpleButtonArgs, SimpleButton}, label::Label, layout::{Layout, item}}};
 
-#[derive(Educe, HasContext)]
-#[educe(Default)]
+#[derive(HasContext)]
 pub struct PlayerWidget<T:Context> {
-    #[educe(Default=Label::preset("", STYLE).into())]
     label: item!(Label<T>),
-    buttons: item!(Option<PlayButtons<T>>),
+    buttons: item!(PlayButtons<T>),
+    key: ClientKey,
 }
 
-type PlayButtons<T> = Either<SimpleButton<'static, T>, Layout<Choices<T>>>;
+#[derive(HasContext, Draw, Interact)]
+enum PlayButtons<T:Context> {
+    Challenge(SimpleButton<'static, T>),
+    Cancel(SimpleButton<'static, T>),
+    Challenged(Layout<Choices<T>>),
+    None,
+}
 
 pub fn player_widget_layout<T:Context>(you:ClientKey, player:&PlayerInfo) -> Layout<PlayerWidget<T>> {
-    let mut widget = PlayerWidget::default();
     let mut name = player.name.clone();
-    if player.key == you { name += " (You)"; }
-    else { widget.buttons = Some(challenge_button()).into(); }
-    widget.label.text = name;
+    let buttons = if player.key == you {
+        name += " (You)";
+        PlayButtons::None
+    } else {
+        PlayButtons::Challenge(button("Challenge")).into()
+    }.into();
+    let widget = PlayerWidget {
+        label: Label::preset(name, STYLE).into(),
+        buttons, key: player.key
+    };
     make_layout!(widget:PlayerWidget<T>, _, horiz(0.) {
         $cont::horiz(0., min:Size::new(140., 0.).wrapped()) {
             label,
@@ -39,7 +51,6 @@ struct Choices<T:Context> {
     decline: item!(SimpleButton<'static, T>),
 }
 
-
 fn choices_layout<T:Context>() -> Layout<Choices<T>> {
     make_layout!(_:Choices<T>, _, horiz(20.) { accept+i, decline+i })
 }
@@ -51,5 +62,25 @@ fn button<T:Context>(text:&'static str) -> SimpleButton<'static, T> {
     })
 }
 
-fn challenge_button<T:Context>() -> PlayButtons<T> { Either::Left(button("Challenge")) }
+impl<T:Context> PlayerWidget<T> {
+    // true for challenge/accept, false for cancel/decline
+    pub fn mouse_input(&mut self, input:&mut MouseInput) -> Option<bool> {
+        match self.buttons.deref_mut() {
+            PlayButtons::Challenge(b) => b.mouse_input(input).then_some(true),
+            PlayButtons::Cancel(b) => b.mouse_input(input).then_some(false),
+            PlayButtons::Challenged(choices) => {
+                let out = if choices.accept.mouse_input(input) { Some(true) }
+                else if choices.decline.mouse_input(input) { Some(false) }
+                else { return None };
+                *self.buttons = PlayButtons::None;
+                out
+            },
+            PlayButtons::None => None,
+        }
+    }
+
+    pub fn key(&self) -> ClientKey {
+        self.key
+    }
+}
 
