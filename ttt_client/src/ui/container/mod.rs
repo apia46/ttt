@@ -86,6 +86,14 @@ impl<T:DrawOffset> Container<T> {
         }
         Some(rect)
     }
+
+    pub fn iter(&self) -> std::slice::Iter<'_, Item<T>> {
+        self.into_iter()
+    }
+
+    pub fn iter_mut(&mut self) -> std::slice::IterMut<'_, Item<T>> {
+        self.into_iter()
+    }
 }
 
 impl<T:DrawOffset> AsRef<Vec<Item<T>>> for Container<T> {

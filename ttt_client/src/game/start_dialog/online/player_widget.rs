@@ -69,14 +69,28 @@ impl<T:Context> PlayerWidget<T> {
             PlayButtons::Challenge(b) => b.mouse_input(input).then_some(true),
             PlayButtons::Cancel(b) => b.mouse_input(input).then_some(false),
             PlayButtons::Challenged(choices) => {
-                let out = if choices.accept.mouse_input(input) { Some(true) }
+                if choices.accept.mouse_input(input) { Some(true) }
                 else if choices.decline.mouse_input(input) { Some(false) }
-                else { return None };
-                *self.buttons = PlayButtons::None;
-                out
+                else { return None }
             },
             PlayButtons::None => None,
         }
+    }
+
+    pub fn challenged(&mut self) {
+        *self.buttons = if matches!(*self.buttons, PlayButtons::Cancel(_)) {
+            PlayButtons::None // await match start
+        } else { PlayButtons::Challenged(choices_layout()) }
+    }
+
+    pub fn challenge(&mut self) {
+        *self.buttons = if matches!(*self.buttons, PlayButtons::Challenged(_)) {
+            PlayButtons::None // await match start
+        } else { PlayButtons::Cancel(button("Cancel")) }
+    }
+
+    pub fn cancel(&mut self) {
+        *self.buttons = PlayButtons::Challenge(button("Challenge"));
     }
 
     pub fn key(&self) -> ClientKey {

@@ -129,6 +129,7 @@ impl<T:Context> Connected<T> {
     pub fn server_message(&mut self, message:ServerMessage) -> Result<(), String> {
         println!("{message:?}");
         match message {
+            ServerMessage::Error(e) => return Err(e),
             ServerMessage::RoomCreated(info)
             | ServerMessage::RoomJoinAttempted(Some(info)) => {
                 self.state = ConnectedState::Roomful(roomful_layout(), info);
@@ -147,8 +148,21 @@ impl<T:Context> Connected<T> {
                     *room_info = info;
                     self.update_room();
                 }
+            },
+            ServerMessage::Challenged(who, what) => {
+                if let ConnectedState::Roomful(l, _) = &mut self.state
+                && let Some(widget) = l.players.iter_mut().find(|widget| widget.key() == who) {
+                    if what { widget.challenge(); }
+                    else { widget.cancel(); }
+                }
+            },
+            ServerMessage::ChallengedBy(who, what) => {
+                if let ConnectedState::Roomful(l, _) = &mut self.state
+                && let Some(widget) = l.players.iter_mut().find(|widget| widget.key() == who) {
+                    if what { widget.challenged(); }
+                    else { widget.cancel(); }
+                }
             }
-            ServerMessage::Error(e) => return Err(e),
             _ => {}
         }
         Ok(())
