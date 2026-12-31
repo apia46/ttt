@@ -97,9 +97,11 @@ impl State {
             },
             Message::ConnectionLost(key) => {
                 if let Some(client) = self.clients.get_mut(key) {
+                    let key = client.key;
                     let addr = client.addr;
                     let client_count = self.clients.len();
                     println!("disc: {addr}; clients: {client_count}");
+                    self.kick_from_room(key).await;
                 }
             },
             Message::ClientMessage(client, message) => {
@@ -121,6 +123,7 @@ impl State {
             1 => {},
             c @ 2.. => { println!("weird: {client:?} was in room {c} times"); }
         }
+        room.challenges.retain(|(c1, c2)| *c1 != client.key && *c2 != client.key);
         update_room_pred(room, |_| true, &mut self.clients, &mut self.accounts, &mut self.tx).await;
         if room.players.len() == 0 {
             let room = room.key;
