@@ -34,4 +34,5 @@ toml = "1.2.3"
 #rustls = { version = "0.23.49", features = ["log", "logging", "ring", "std", "tls12"], default-features = false }
 rustls = "0.23.49"
 webpki-roots = "1.0.12"
+uuid = "1.30.1"
 

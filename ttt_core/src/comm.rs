@@ -24,7 +24,7 @@ pub enum ClientHello {
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum ServerHello {
     AccountCreated(PlayerInfo, Uuid),
-    ReconnectAttempted(Option<PlayerInfo>),
+    ReconnectAttempted(Option<(PlayerInfo, Uuid)>),
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -52,6 +52,11 @@ pub enum ServerMessage {
 }
 
 pub type ServerMessageRef<'a> = <ServerMessage as EnumRef>::Ref<'a>;
+
+pub trait SendClient: Serialize {}
+impl SendClient for ServerHello {}
+impl SendClient for &ServerMessage {}
+impl SendClient for ServerMessageRef<'_> {}
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct RoomInfo {
@@ -81,7 +86,7 @@ impl ServerHello {
     pub fn player_info(&self) -> Option<&PlayerInfo> {
         match self {
             ServerHello::AccountCreated(info, _) => Some(info),
-            ServerHello::ReconnectAttempted(info) => info.as_ref(),
+            ServerHello::ReconnectAttempted(info) => info.as_ref().map(|x| &x.0),
         }
     }
 }

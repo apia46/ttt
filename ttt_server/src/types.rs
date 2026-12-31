@@ -4,7 +4,7 @@ use futures_util::{SinkExt, stream::{SplitSink, SplitStream}};
 use slotmap::SlotMap;
 use tokio::{net::TcpStream, sync::mpsc::Sender};
 use tokio_tungstenite::{WebSocketStream, tungstenite::{self}};
-use ttt_core::comm::{AccountKey, ClientKey, MatchInfo, MatchKey, PlayerInfo, RoomCode, RoomInfo, RoomKey, ServerMessageRef};
+use ttt_core::comm::{AccountKey, ClientKey, MatchInfo, MatchKey, PlayerInfo, RoomCode, RoomInfo, RoomKey, SendClient};
 use uuid::Uuid;
 
 use crate::Message;
@@ -54,7 +54,7 @@ pub struct Match {
 }
 
 impl Client {
-    pub async fn send(&mut self, message:ServerMessageRef<'_>, tx:&mut Sender<Message>) {
+    pub async fn send(&mut self, message:impl SendClient, tx:&mut Sender<Message>) {
         let bytes = (postcard::to_stdvec(&message).unwrap()).into();
         if self.sink.send(tungstenite::Message::Binary(bytes)).await.is_err() {
             tx.send(Message::ConnectionLost(self.key)).await.unwrap();

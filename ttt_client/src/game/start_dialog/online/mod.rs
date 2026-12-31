@@ -1,12 +1,13 @@
 use std::fmt::Display;
 
+use anyhow::bail;
 use educe::Educe;
 use futures_util::{SinkExt, StreamExt, stream::SplitSink};
 use macros::{HasContext, make_layout};
 use replace_with::replace_with_or_abort;
 use tokio::{net::TcpStream, task::JoinHandle};
-use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, tungstenite::{Error, Message, handshake::client::Response}};
-use ttt_core::comm::ClientMessage;
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, tungstenite::{Error, Message}};
+use ttt_core::comm::{ClientHello, ClientMessage, ServerHello};
 use vello::kurbo::{Point, Rect, Size};
 
 mod connected;
@@ -73,12 +74,27 @@ fn error_settings<T:Context>() -> Layout<ErrorSettings<T>> {
 }
 
 type WebSocket = WebSocketStream<MaybeTlsStream<TcpStream>>;
-type ConnectResult = Result<(WebSocket, Response), Error>;
+type ConnectResult = anyhow::Result<(WebSocket, ServerHello)>;
 
 impl<T:Context> OnlineSettings<T> {
     pub fn new(async_state:&mut AsyncState) -> Self {
         let guard = async_state.runtime.enter();
-        let handle = tokio::spawn(tokio_tungstenite::connect_async_tls_with_config(CONFIG.server_url.clone(), None, false, Some(tokio_tungstenite::Connector::Rustls(async_state.rustls_config.clone()))));
+        let config = async_state.rustls_config.clone();
+        let handle = tokio::spawn(async {
+            let (mut ws, _) = tokio_tungstenite::connect_async_tls_with_config(CONFIG.server_url.clone(), None, false, Some(tokio_tungstenite::Connector::Rustls(config))).await?;
+            let bytes = postcard::to_stdvec(&ClientHello::CreateAccount)?;
+            ws.send(Message::Binary(bytes.into())).await?;
+            while let Some(Ok(message)) = ws.next().await {
+                match message {
+                    Message::Binary(bytes) => {
+                        let hello = postcard::from_bytes(&*bytes).unwrap();
+                        return Ok((ws, hello))
+                    },
+                    _ => {}
+                }
+            }
+            bail!("Could not establish connection with server")
+        });
         drop(guard);
         OnlineSettings::Connecting(connecting_settings(), handle)
     }
@@ -107,7 +123,10 @@ impl<T:Context> OnlineSettings<T> {
                         let OnlineSettings::Connecting(_, handle) = s else { panic!() };
                         let result = async_state.runtime.block_on(handle).unwrap();
                         match result {
-                            Ok((websocket, _)) => {
+                            Ok((websocket,
+                                    ServerHello::AccountCreated(you, reconnect_id)
+                                    | ServerHello::ReconnectAttempted(Some((you, reconnect_id)))
+                            )) => {
                                 let guard = async_state.runtime.enter();
                                 let (sink, mut source) = websocket.split();
                                 let proxy = async_state.event_loop_proxy.clone();
@@ -124,10 +143,10 @@ impl<T:Context> OnlineSettings<T> {
                                     proxy.send_event(OtherEvent::ConnectionClosed).unwrap();
                                 });
                                 drop(guard);
-                                let mut connection = Connection { sink, listener };
-                                if let Err(e) = connection.send(ClientMessage::WhoAmI, async_state) {
-                                    OnlineSettings::error(e)
-                                } else { OnlineSettings::Connected(Connected::new(connection)) }
+                                OnlineSettings::Connected(Connected::new(Connection { sink, listener }, you, reconnect_id))
+                            },
+                            Ok((_, ServerHello::ReconnectAttempted(None))) => {
+                                OnlineSettings::error("Faild to reconnect")
                             },
                             Err(e) => {
                                 OnlineSettings::error(e)

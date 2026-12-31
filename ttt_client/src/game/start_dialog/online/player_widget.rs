@@ -16,13 +16,11 @@ pub struct PlayerWidget<T:Context> {
 
 type PlayButtons<T> = Either<SimpleButton<'static, T>, Layout<Choices<T>>>;
 
-pub fn player_widget_layout<T:Context>(you:Option<ClientKey>, player:&PlayerInfo) -> Layout<PlayerWidget<T>> {
+pub fn player_widget_layout<T:Context>(you:ClientKey, player:&PlayerInfo) -> Layout<PlayerWidget<T>> {
     let mut widget = PlayerWidget::default();
     let mut name = player.name.clone();
-    if let Some(you) = you {
-        if player.key == you { name += " (You)"; }
-        else { widget.buttons = Some(challenge_button()).into(); }
-    }
+    if player.key == you { name += " (You)"; }
+    else { widget.buttons = Some(challenge_button()).into(); }
     widget.label.text = name;
     make_layout!(widget:PlayerWidget<T>, _, horiz(0.) {
         $cont::horiz(0., min:Size::new(140., 0.).wrapped()) {

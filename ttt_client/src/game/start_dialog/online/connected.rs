@@ -2,6 +2,7 @@ use educe::Educe;
 use macros::{HasContext, make_layout};
 use tokio_tungstenite::tungstenite::Error;
 use ttt_core::comm::{ClientMessage, PlayerInfo, RoomCode, RoomInfo, ServerMessage};
+use uuid::Uuid;
 use vello::kurbo::{Line, Point, Rect, Size};
 
 use crate::{game::{STYLE, start_dialog::online::{Connection, MIN_SIZE, player_widget::{self, PlayerWidget}}}, input::MouseInput, render::Renderer, space::{Context, Contexted, Space}, state::AsyncState, ui::{Draw, FlowDirection, Interact, button::simple::{NewSimpleButtonArgs, SimpleButton}, container::{Container, container}, label::Label, layout::{Layout, item}, slider::simple::{NewSimpleSliderArgs, SimpleSlider}}};
@@ -10,7 +11,8 @@ use crate::{game::{STYLE, start_dialog::online::{Connection, MIN_SIZE, player_wi
 pub struct Connected<T:Context> {
     state: ConnectedState<T>,
     connection: Connection,
-    you: Option<PlayerInfo>,
+    you: PlayerInfo,
+    reconnect_id: Uuid,
 }
 
 #[derive(HasContext)]
@@ -89,8 +91,8 @@ fn roomful_layout<T:Context>() -> Layout<RoomfulItems<T>> {
 }
 
 impl<T:Context> Connected<T> {
-    pub fn new(connection:Connection) -> Self {
-        Connected { state: ConnectedState::Roomless(roomless_layout(), RoomCode(0)).into(), connection, you: None }
+    pub fn new(connection:Connection, you:PlayerInfo, reconnect_id:Uuid) -> Self {
+        Connected { state: ConnectedState::Roomless(roomless_layout(), RoomCode(0)).into(), connection, you, reconnect_id }
     }
 
     pub fn mouse_input(&mut self, input:&mut MouseInput, async_state:&mut AsyncState) -> Result<(), Error> {
@@ -118,10 +120,6 @@ impl<T:Context> Connected<T> {
 
     pub fn server_message(&mut self, message:ServerMessage) -> Result<(), String> {
         match message {
-            ServerMessage::YouAre(you) => {
-                self.you = Some(you);
-                self.update_room();
-            },
             ServerMessage::RoomCreated(info)
             | ServerMessage::RoomJoinAttempted(Some(info)) => {
                 self.state = ConnectedState::Roomful(roomful_layout(), info);
@@ -154,7 +152,7 @@ impl<T:Context> Connected<T> {
             let players = layout.players.as_mut();
             players.clear();
             players.extend(room_info.players.iter().map(|p| {
-                player_widget::player_widget_layout(self.you.as_ref().map(|i| i.key), p).into()
+                player_widget::player_widget_layout(self.you.key, p).into()
             }));
         }
     }

@@ -91,6 +91,7 @@ impl State {
                 let (response, source) = self.handle_client_hello(connection, hello).await;
                 let Some(info) = response.player_info() else { return };
                 tokio::spawn(client_listener(source, info.key, self.tx.clone()));
+                self.clients[info.key].send(response, &mut self.tx).await;
                 let client_count = self.clients.len();
                 println!("conn: {addr}; clients: {client_count}");
             },
@@ -152,7 +153,7 @@ impl State {
                     let key = self.clients.insert_with_key(|key|
                         Client { key, account: account.key, addr, sink }
                     );
-                    Some(self.clients[key].info(account))
+                    Some((self.clients[key].info(account), reconnect_id))
                 })
             }
         }, source)
