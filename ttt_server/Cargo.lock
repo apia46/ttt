@@ -582,6 +582,7 @@ dependencies = [
  "futures-util",
  "postcard",
  "rand",
+ "serde",
  "slotmap",
  "tokio",
  "tokio-tungstenite",

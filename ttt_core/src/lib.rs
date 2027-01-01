@@ -1,9 +1,12 @@
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 use num_enum::TryFromPrimitive;
 
 mod position;
 pub use position::{Position, PositionSpecificity};
 
+pub mod board;
 pub mod comm;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -66,3 +69,35 @@ impl From<Value> for Option<Option<Player>> {
         }
     }
 }
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Timer {
+    total: Duration,
+    remaining_x: Duration,
+    remaining_o: Duration,
+}
+
+impl Timer {
+    pub fn new(time:Duration) -> Self {
+        Timer {
+            total: time, remaining_x: time, remaining_o: time,
+        }
+    }
+
+    // returns true on out of time
+    pub fn process(&mut self, player:Player, delta_time:Duration) -> bool {
+        let time = match player { Player::X => &mut self.remaining_x, Player::O => &mut self.remaining_o };
+        if let Some(t) = time.checked_sub(delta_time) {
+            *time = t; false
+        } else { true }
+    }
+
+    pub fn remaining(&self, player:Player) -> Duration {
+        match player { Player::X => self.remaining_x, Player::O => self.remaining_o }
+    }
+
+    pub fn remaining_fract(&self, player:Player) -> f64 {
+        self.remaining(player).as_secs_f64() / self.total.as_secs_f64()
+    }
+}
+

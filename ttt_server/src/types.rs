@@ -1,21 +1,19 @@
-use std::{collections::{HashMap, HashSet}, net::SocketAddr};
+use std::{collections::HashMap, net::SocketAddr, ops::Deref, sync::{Arc, Mutex, MutexGuard}};
 
 use futures_util::{SinkExt, stream::{SplitSink, SplitStream}};
+use serde::Serialize;
 use slotmap::SlotMap;
-use tokio::{net::TcpStream, sync::mpsc::Sender};
+use tokio::{net::TcpStream, sync::mpsc::{self, Sender}, task::{JoinHandle, JoinSet}};
 use tokio_tungstenite::{WebSocketStream, tungstenite::{self}};
-use ttt_core::comm::{AccountKey, ClientKey, MatchInfo, MatchKey, PlayerInfo, RoomCode, RoomInfo, RoomKey, SendClient};
-use uuid::Uuid;
+use ttt_core::{Player, Timer, comm::{ClientKey, MatchCode, MatchInfo, MatchKey, MatchSettings, ServerHello, ServerMessage}};
 
 use crate::Message;
 
 pub type Source = SplitStream<WebSocketStream<TcpStream>>;
 
-pub type Accounts = SlotMap<AccountKey, Account>;
 pub type Clients = SlotMap<ClientKey, Client>;
-pub type Rooms = SlotMap<RoomKey, Room>;
 pub type Matches = SlotMap<MatchKey, Match>;
-pub type RoomCodes = HashMap<RoomCode, RoomKey>;
+pub type MatchCodes = HashMap<MatchCode, MatchKey>;
 
 pub struct Connection {
     pub ws: WebSocketStream<TcpStream>,
@@ -25,33 +23,42 @@ pub struct Connection {
 #[derive(Debug)]
 pub struct Client {
     pub key: ClientKey,
-    pub account: AccountKey, // should always be valid
     pub addr: SocketAddr,
     pub sink: SplitSink<WebSocketStream<TcpStream>, tungstenite::Message>,
-}
-
-#[derive(Debug, Clone)]
-pub struct Account {
-    pub key: AccountKey, // everyone can have this
-    pub reconnect_id: Uuid, // only that account can have this
-    pub name: String,
-    pub room: Option<RoomKey>,
-    pub current_match: Option<MatchKey>,
-}
-
-#[derive(Debug)]
-pub struct Room {
-    pub key: RoomKey,
-    pub code: RoomCode,
-    pub players: Vec<ClientKey>,
-    pub challenges: HashSet<(ClientKey, ClientKey)>, // (a,b): a challenging b
+    pub current_match: MatchKey,
+    pub current_role: Option<Player>,
 }
 
 #[derive(Debug)]
 pub struct Match {
     pub key: MatchKey,
-    pub players: [AccountKey; 2],
+    pub code: MatchCode,
+    pub player_x: Option<ClientKey>,
+    pub player_o: Option<ClientKey>,
+    pub host: Player,
+    pub watchers: Vec<ClientKey>,
+    pub state: MatchState,
+    pub settings: MatchSettings,
 }
+
+#[derive(Debug)]
+pub enum MatchState {
+    NotStarted,
+    Started(Option<TimerState>),
+}
+
+#[derive(Debug)]
+pub struct TimerState {
+    pub timer: Arc<Mutex<Timer>>,
+    pub timekeeper: JoinSet<Player>,
+    pub tx: mpsc::Sender<()>,
+}
+
+pub type KillTask = fn(JoinHandle<Player>);
+
+pub trait SendClient : Serialize {}
+impl SendClient for ServerHello {}
+impl SendClient for ServerMessage {}
 
 impl Client {
     pub async fn send(&mut self, message:impl SendClient, tx:&mut Sender<Message>) {
@@ -60,46 +67,32 @@ impl Client {
             tx.send(Message::ConnectionLost(self.key)).await.unwrap();
         }
     }
-
-    pub fn info(&self, account:&Account) -> PlayerInfo {
-        PlayerInfo {
-            key: self.key,
-            account: account.key,
-            name: account.name.clone(),
-            current_match: account.current_match,
-        }
-    }
 }
-
-impl Account {
-    pub fn new(key:AccountKey, name:String, reconnect_id:Uuid) -> Self {
-        Account {
-            key, name,
-            reconnect_id,
-            room: None,
-            current_match: None,
-        }
-    }
-}
-
-impl Room {
-    /// panics if some clients arent connected
-    pub fn info(&self, clients:&Clients, accounts:&Accounts) -> RoomInfo {
-        RoomInfo {
-            key: self.key, code: self.code,
-            players: self.players.iter().copied().map(|key| {
-                let client = &clients[key];
-                let account = &accounts[client.account];
-                client.info(account)
-            }).collect()
-        }
-    }
-}
-
 
 impl Match {
     pub fn info(&self) -> MatchInfo {
-        MatchInfo { key: self.key, players: self.players }
+        MatchInfo {
+            code: self.code,
+            player_x: self.player_x.is_some(),
+            player_o: self.player_o.is_some(),
+            started: matches!(self.state, MatchState::Started(..)),
+            timer: self.state.timer().as_ref().map(|t| t.deref().clone()),
+            settings: self.settings.clone(),
+        }
+    }
+
+    pub fn player(&mut self, player:Player) -> &mut Option<ClientKey> {
+        match player {
+            Player::X => &mut self.player_x,
+            Player::O => &mut self.player_o,
+        }
+    }
+}
+
+impl MatchState {
+    fn timer(&self) -> Option<MutexGuard<Timer>> {
+        let MatchState::Started(Some(t)) = self else { return None };
+        Some(t.timer.lock().unwrap())
     }
 }
 
